@@ -4,6 +4,7 @@
 . "$HOME/.dotfiles/skel/.profile"
 . "$HOME/.dotfiles/lib/common.sh"
 . "$HOME/.dotfiles/lib/installing.sh"
+. "$HOME/.dotfiles/lib/agents.sh"
 
 if [ ! -d "$OSPATH" ]; then
     die_bc "Unknown OS '${OSNAME}'. Gotta install everything manually."
@@ -148,7 +149,7 @@ run_dotfile_steps() {
         if i_dont_have mise; then
             flog_log "Installing mise"
             curl https://mise.run | sh
-            touch "~/.config/mise/config.toml"
+            __dotfiles_setup_path
         fi
         flog_log "Installing all mise versions"
         mise bootstrap
@@ -178,37 +179,24 @@ run_dotfile_steps() {
         fi
         flog_success "Vim and vim-plug are installed."
         flog_confirm "Launch vim and update plugins?" && mise x -- vim +PlugUpgrade +PlugUpdate +qall
+    }
 
-        # neovim is optional. It costs a neovim build and six language servers,
-        # which is a lot to force on a box that only ever needs to fix a config
-        # file. Both editors read lib/vim/common/, so there is
-        # nothing to keep in sync either way -- only plugins differ.
-        local nvim_tools_src nvim_tools_dst
-        nvim_tools_src="$(normalize_dir "$DOTFILE_PATH" lib/vim/30-editor.toml)"
-        nvim_tools_dst="$(normalize_dir "$HOME" .config/mise/conf.d/30-editor.toml)"
-
-        if ! flog_confirm "Set up neovim as well? It's heavy!"; then
-            if [ -L "$nvim_tools_dst" ]; then
-                rm "$nvim_tools_dst"
-                flog_warn "Unlinked $nvim_tools_dst -- mise no longer manages the neovim toolchain."
-                flog_warn "Anything already installed stays on disk; 'mise prune' reclaims it."
-            fi
-            flog_log "Skipping neovim. ~/.config/nvim is inert without it."
+    __zdi_step_85__installing_optional_tools() {
+        local status=0
+        if [ -n "${FLOG_CONFIRM_ALL:-}" ] || [ ! -t 0 ]; then
+            flog_log "Skipping optional tools. Each install requires an interactive choice."
             return 0
         fi
-
-        if [ ! -L "$nvim_tools_dst" ]; then
-            mkdir -p "$(dirname "$nvim_tools_dst")"
-            link_or_warn "$nvim_tools_src" "$nvim_tools_dst" "30-editor.toml" || return 1
+        if i_dont_have mise; then
+            flog_error "Install mise before choosing optional tools."
+            return 1
         fi
-        flog_log "Installing neovim and language servers..."
-        mise --yes install || die_bc "mise could not install the neovim toolchain."
-        flog_success "neovim $(mise x -- nvim --version | head -1 | cut -d' ' -f2) is installed."
 
-        # vim.pack installs anything missing on first start; this also pulls
-        # updates for what is already on disk.
-        flog_confirm "Sync neovim plugins?" &&
-            mise x -- nvim --headless -c 'lua vim.pack.update(nil, { force = true })' -c 'qa!'
+        if flog_confirm "Install Neovim and its language servers with mise?"; then
+            install_optional_neovim || status=1
+        fi
+        install_optional_tools claude:claude-code codex:codex omp:github:can1357/oh-my-pi || status=1
+        return "$status"
     }
 
     # ~/.claude/settings.json can be neither symlinked nor `include`d: Claude
@@ -277,41 +265,12 @@ run_dotfile_steps() {
         flog_success "Merged ${#frags[@]} fragment(s) into ${live}"
     }
 
-    # ~/.omp/agent/config.yml gets the same treatment as Claude's settings,
-    # for the same reason: omp rewrites it in place, so a symlink into the repo
-    # makes every runtime model switch an outstanding git change.
-    #   defaults.yml  seeded only where the host has no value yet (modelRoles:
-    #                 /model rewrites it, and the host's choice should stick)
-    #   managed.yml   everything else; wins over the live file on every run
-    # setupVersion is left to omp. ~/.omp/agent/AGENTS.md is a plain symlink
-    # from skel, since omp never writes it.
-    __zdi_step_95__writing_omp_settings() {
-        local live frag_dir
-        live="$(normalize_dir "$HOME" .omp/agent/config.yml)"
-        frag_dir="$(normalize_dir "$DOTFILE_PATH" lib/omp/config)"
+    __zdi_step_95__setting_up_omp() {
+        install_omp
+    }
 
-        if i_dont_have yq; then
-            flog_error "yq is not installed, so omp settings cannot be merged."
-            return 1
-        fi
-
-        mkdir -p "$(dirname "$live")"
-        # Older installs symlinked this file into skel/, where it no longer
-        # exists. Keep whatever the link still resolves to as the live state.
-        if [ -L "$live" ]; then
-            if [ -e "$live" ]; then
-                cp -L "$live" "${live}.tmp" && mv "${live}.tmp" "$live"
-            else
-                rm "$live"
-            fi
-            flog_log "Replaced the old symlink at $live with a real file"
-        elif [ -s "$live" ]; then
-            cp "$live" "${live}.bak"
-            flog_log "Backed up existing settings to ${live}.bak"
-        fi
-
-        merge_fragments "$live" "${frag_dir}/defaults.yml" "$live" "${frag_dir}/managed.yml" || return 1
-        flog_success "Merged omp settings into ${live}"
+    __zdi_step_96__linking_shared_agent_skills() {
+        install_shared_agent_skills
     }
 
     # Herdr records installed plugins in ~/.config/herdr/plugins.json, which
@@ -352,6 +311,10 @@ run_dotfile_steps() {
                 flog_error "Could not install herdr plugin $src"
             fi
         done <"$list"
+    }
+
+    __zdi_step_98__setting_up_codex() {
+        install_codex
     }
 
     # Defining a step function is registering it: declare -fF lists them in

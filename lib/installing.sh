@@ -21,6 +21,52 @@ link_or_warn() {
     fi
 }
 
+install_optional_tools() {
+    local entry command tool status=0
+
+    for entry in "$@"; do
+        command="${entry%%:*}"
+        tool="${entry#*:}"
+        if i_have "$command"; then
+            flog_log "$command is already on PATH"
+        elif flog_confirm "Install $command with mise?"; then
+            if mise use --global "$tool@latest"; then
+                flog_success "Installed $command with mise"
+            else
+                flog_error "Could not install $command with mise."
+                status=1
+            fi
+        fi
+    done
+    return "$status"
+}
+
+install_optional_neovim() {
+    local source="$DOTFILE_PATH/lib/vim/30-editor.toml"
+    local target="$HOME/.config/mise/conf.d/30-editor.toml"
+
+    if [ ! "$source" -ef "$target" ]; then
+        if [ -e "$target" ] || [ -L "$target" ]; then
+            flog_error "Could not enable the Neovim toolchain because $target already exists."
+            return 1
+        fi
+        if ! mkdir -p "${target%/*}"; then
+            flog_error "Could not create the parent directory for $target."
+            return 1
+        fi
+        link_or_warn "$source" "$target" "30-editor.toml" || return 1
+    fi
+    if ! mise --yes install; then
+        flog_error "Mise could not install the Neovim toolchain."
+        return 1
+    fi
+    flog_success "Installed Neovim and its language servers with mise"
+
+    if flog_confirm "Sync Neovim plugins?"; then
+        mise x -- nvim --headless -c 'lua vim.pack.update(nil, { force = true })' -c 'qa!'
+    fi
+}
+
 # merge_fragments <live_file> <fragment>...
 #
 # Deep-merges fragments over a live, app-owned JSON or YAML file, in argument
