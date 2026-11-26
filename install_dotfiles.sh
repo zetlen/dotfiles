@@ -195,7 +195,8 @@ run_dotfile_steps() {
         if flog_confirm "Install Neovim and its language servers with mise?"; then
             install_optional_neovim || status=1
         fi
-        install_optional_tools claude:claude-code codex:codex omp:github:can1357/oh-my-pi || status=1
+        install_optional_tools claude:claude-code codex:codex omp:github:can1357/oh-my-pi \
+            kimi:npm:@moonshot-ai/kimi-code || status=1
         return "$status"
     }
 
@@ -315,6 +316,10 @@ run_dotfile_steps() {
 
     __zdi_step_98__setting_up_codex() {
         install_codex
+    }
+
+    __zdi_step_99__setting_up_kimi_code() {
+        install_kimi_code
     }
 
     # Defining a step function is registering it: declare -fF lists them in

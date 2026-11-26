@@ -159,3 +159,73 @@ install_codex() {
     fi
     return "$status"
 }
+
+install_kimi_context7() {
+    local live="$1" input=/dev/null enabled updated tmp
+
+    if ! enabled=$(jq -r '.enabledPlugins["context7@claude-plugins-official"] == true' \
+        "$DOTFILE_PATH/lib/claude/settings/30-plugins.json"); then
+        flog_error "Could not read the shared Context7 selection"
+        return 1
+    fi
+    [ "$enabled" = true ] || return 0
+
+    if [ -L "$live" ]; then
+        flog_warn "Keeping the existing Kimi MCP configuration link at $live"
+        return 0
+    fi
+    [ ! -e "$live" ] || input="$live"
+    if ! updated=$(jq -s --arg input "$input" '
+        (if $input == "/dev/null" then {} elif length == 1 then .[0]
+         else error("expected a single MCP configuration") end)
+        | if type != "object" then error("expected an MCP configuration object") else . end
+        | if (.mcpServers | type) as $type | $type != "object" and $type != "null"
+          then error("expected mcpServers to be an object") else . end
+        | if (.mcpServers // {} | has("context7")) then empty
+          else .mcpServers.context7 = {url: "https://mcp.context7.com/mcp"} end
+    ' "$input"); then
+        flog_error "Could not read the Kimi MCP configuration at $live"
+        return 1
+    fi
+    if [ -z "$updated" ]; then
+        flog_log "Context7 is already configured in Kimi Code"
+        return 0
+    fi
+
+    if ! tmp=$(mktemp "${live}.XXXXXX"); then
+        flog_error "Could not create a temporary Kimi MCP configuration"
+        return 1
+    fi
+    if ! printf '%s\n' "$updated" >"$tmp" || ! mv -f "$tmp" "$live"; then
+        rm -f "$tmp"
+        flog_error "Could not write Kimi MCP configuration to $live"
+        return 1
+    fi
+    flog_success "Configured Context7 in Kimi Code"
+}
+
+install_kimi_code() {
+    local kimi_home="${KIMI_CODE_HOME:-$HOME/.kimi-code}" status=0
+
+    if i_dont_have kimi; then
+        flog_log "kimi is not installed. Skipping its configuration."
+        return 0
+    fi
+    if ! mkdir -p "$kimi_home"; then
+        flog_error "Could not create the Kimi Code directory at $kimi_home"
+        return 1
+    fi
+
+    link_agent_path "$DOTFILE_PATH/skel/AGENTS.md" "$kimi_home/AGENTS.md" || status=1
+    if [ ! -e "$kimi_home/tui.toml" ] && [ ! -L "$kimi_home/tui.toml" ]; then
+        if (set -o noclobber; cat "$DOTFILE_PATH/lib/kimi/tui.toml" >"$kimi_home/tui.toml"); then
+            flog_success "Wrote Kimi Code preferences to $kimi_home/tui.toml"
+        else
+            flog_error "Could not write Kimi Code preferences to $kimi_home/tui.toml"
+            status=1
+        fi
+    fi
+    install_kimi_context7 "$kimi_home/mcp.json" || status=1
+    KIMI_CODE_HOME="$kimi_home" python3 "$DOTFILE_PATH/lib/kimi/import-plugins.py" || status=1
+    return "$status"
+}
