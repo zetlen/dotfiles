@@ -64,10 +64,16 @@ bashInterceptor:
 # marketplace plugins load through that provider too.
 enabledProviders:
   - claude
+# No local model servers run here; skip their startup discovery probes.
+disabledProviders:
+  - ollama
+  - lm-studio
+  - llama.cpp
 disabledExtensions:
   - mcp:chrome-devtools
   - mcp:context7:context7
   - mcp:allsvgicons:allsvgicons
+  - mcp:figma:figma
 providers:
   kimiApiFormat: auto
 cycleOrder:
