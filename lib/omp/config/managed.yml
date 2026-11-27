@@ -74,8 +74,6 @@ disabledExtensions:
   - mcp:context7:context7
   - mcp:allsvgicons:allsvgicons
   - mcp:figma:figma
-providers:
-  kimiApiFormat: auto
 cycleOrder:
   - default
   - slow
@@ -85,16 +83,49 @@ hideThinkingBlock: false
 proseOnlyThinking: false
 retry:
   usageAwareFallback: true
+  # On a rate limit, switch down the chain right away instead of retrying the
+  # limited model first. Off, a turn with signed thinking retries up to
+  # maxRetries times before the chain is reached.
+  rateLimitWalksChain: true
   # Fallbacks stay on subscriptions or free models. omp switches models
   # without asking once a quota is exhausted, so a pay-per-token entry here
-  # spends money silently.
+  # spends money silently. Each Claude or GPT chain tries the other
+  # subscription first, then opencode-go, so an outage or a limit at one
+  # vendor does not stop work. A model key takes precedence over its
+  # provider's wildcard key.
   fallbackChains:
     default:
       - opencode-zen/big-pickle
-    kimi-code/k3.1-pro:
+    anthropic/claude-opus-5-5:
+      - openai-codex/gpt-6.2-sol
+      - opencode-go/kimi-k3.1-pro
+      - opencode-go/gemini-4-argon
+    anthropic/claude-sonnet-5-5:
+      - openai-codex/gpt-6.1-terra
+      - opencode-go/kimi-k3.1-pro
+      - opencode-go/gemini-4-argon
+    anthropic/claude-haiku-5-5:
+      - opencode-go/claude-haiku-5-5
+      - openai-codex/gpt-6-luna
+      - opencode-go/gpt-6-luna
+    anthropic/*:
+      - openai-codex/gpt-6.2-astra
+      - opencode-go/kimi-k3.1-pro
+      - opencode-go/gemini-4-argon
+    openai-codex/gpt-6.2-sol:
       - anthropic/claude-opus-5-5
-    kimi-code/kimi-for-coding:
-      - anthropic/claude-sonnet-5-5
+      - opencode-go/kimi-k3.1-pro
+      - opencode-go/gemini-4-argon
+    openai-codex/gpt-6-luna:
+      - opencode-go/gpt-6-luna
+      - anthropic/claude-haiku-5-5
+      - opencode-go/claude-haiku-5-5
+    openai-codex/*:
+      - anthropic/claude-opus-5-5
+      - opencode-go/kimi-k3.1-pro
+      - opencode-go/gemini-4-argon
+    opencode-go/jev-1.14:
+      - opencode-zen/jev-1.13-free
 steeringMode: one-at-a-time
 interruptMode: immediate
 error:
@@ -114,16 +145,7 @@ modelPresets:
       smol: anthropic/claude-sonnet-5-5
       slow: anthropic/claude-fable-5-2:high
       tiny: anthropic/claude-haiku-5-5
-      judge: opencode-zen/jev-1.13-free
-    defaultThinkingLevel: auto
-  kimi:
-    modelRoles:
-      default: kimi-code/k3.1-pro
-      smol: kimi-code/kimi-for-coding
-      slow: kimi-code/k3.1-pro:high
-      tiny: kimi-code/kimi-for-coding
-      judge: opencode-zen/jev-1.13-free
-      task: kimi-code/kimi-for-coding
+      judge: opencode-go/jev-1.14
     defaultThinkingLevel: auto
   openrouter-auto:
     modelRoles:
@@ -132,28 +154,37 @@ modelPresets:
       smol: openrouter/~deepseek/deepseek-flash-latest
       task: openrouter/~deepseek/deepseek-flash-latest
       tiny: openrouter/~z-ai/glm-flash-latest
-      judge: opencode-zen/jev-1.13-free
+      judge: opencode-go/jev-1.14
       image: openrouter/meta/muse-image
     defaultThinkingLevel: auto
-  claude-kimi:
+  claude-advisor-astra:
     modelRoles:
       default: anthropic/claude-opus-5-5
       task: anthropic/claude-sonnet-5-5
       smol: anthropic/claude-sonnet-5-5
       tiny: anthropic/claude-haiku-5-5
-      slow: kimi-code/k3.1-pro:high
-      advisor: anthropic/claude-fable-5-2:high
-      judge: opencode-zen/jev-1.13-free
+      advisor: openai-codex/gpt-6.2-astra:high
+      judge: opencode-go/jev-1.14
     defaultThinkingLevel: auto
-  kimi-claude:
+  claude-advisor-argon:
     modelRoles:
-      default: kimi-code/k3.1-pro
-      task: kimi-code/kimi-for-coding
-      smol: kimi-code/kimi-for-coding
-      tiny: kimi-code/kimi-for-coding
-      slow: kimi-code/k3.1-pro:high
-      advisor: anthropic/claude-fable-5-2:high
-      judge: opencode-zen/jev-1.13-free
+      default: anthropic/claude-opus-5-5
+      task: anthropic/claude-sonnet-5-5
+      smol: anthropic/claude-sonnet-5-5
+      tiny: anthropic/claude-haiku-5-5
+      advisor: opencode-go/gemini-4-argon:high
+      judge: opencode-go/jev-1.14
+    defaultThinkingLevel: auto
+  # Only subscription (anthropic, openai-codex, opencode-go) and free models.
+  bouba:
+    modelRoles:
+      default: anthropic/claude-opus-5-5
+      slow: openai-codex/gpt-6.2-astra:high
+      advisor: openai-codex/gpt-6.2-sol
+      task: anthropic/claude-sonnet-5-5
+      smol: opencode-go/deepseek-v4.1-flash
+      tiny: opencode-go/qwen3.8-flash
+      judge: opencode-go/jev-1.14
     defaultThinkingLevel: auto
   gemini:
     modelRoles:
@@ -162,7 +193,7 @@ modelPresets:
       smol: openrouter/~google/gemini-flash-latest
       tiny: openrouter/google/gemini-3.5-flash-lite
       slow: openrouter/~google/gemini-pro-latest:high
-      judge: opencode-zen/jev-1.13-free
+      judge: opencode-go/jev-1.14
     defaultThinkingLevel: auto
   gemini-claude:
     modelRoles:
@@ -172,7 +203,7 @@ modelPresets:
       tiny: openrouter/google/gemini-3.5-flash-lite
       slow: openrouter/~google/gemini-pro-latest:high
       advisor: anthropic/claude-fable-5-2:high
-      judge: opencode-zen/jev-1.13-free
+      judge: opencode-go/jev-1.14
     defaultThinkingLevel: auto
   gpt:
     modelRoles:
@@ -180,7 +211,7 @@ modelPresets:
       task: openai-codex/gpt-6.1-terra
       smol: openai-codex/gpt-6-luna:auto
       slow: openai-codex/gpt-6.2-astra:high
-      judge: opencode-zen/jev-1.13-free
+      judge: opencode-go/jev-1.14
     defaultThinkingLevel: auto
   muse:
     modelRoles:
@@ -189,7 +220,7 @@ modelPresets:
       smol: openrouter/meta/muse-ember
       tiny: openrouter/meta/muse-ember
       slow: openrouter/meta/muse-wonder:high
-      judge: opencode-zen/jev-1.13-free
+      judge: opencode-go/jev-1.14
     defaultThinkingLevel: auto
   glm:
     modelRoles:
@@ -199,5 +230,5 @@ modelPresets:
       tiny: openrouter/~z-ai/glm-flash-latest
       vision: openrouter/~z-ai/glm-flash-latest
       slow: openrouter/~z-ai/glm-latest:high
-      judge: opencode-zen/jev-1.13-free
+      judge: opencode-go/jev-1.14
     defaultThinkingLevel: auto
