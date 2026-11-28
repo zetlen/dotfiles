@@ -79,6 +79,9 @@ format = ' [$symbol($project)(\($region\))]($style)'
 disabled = false
 
 [username]
+# Always, not only over SSH: without it the first prompt line is a lone
+# OS glyph on local sessions.
+show_always = true
 style_user = 'gold'
 format = '[$user]($style)@'
 
@@ -104,13 +107,41 @@ renamed = '[$count](gold) '
 untracked = '[$count](orange) '
 deleted = '[$count](red) '
 stashed = '[$count](purple) '
-ahead = "[$count⇡](cyan) "
-behind = "[$count⇣](bold red) "
+ahead = "[$count](cyan) "
+behind = "[$count](bold red) "
+
+[git_state]
+rebase = " REBASING"
+merge = " MERGING"
+revert = ""
+cherry_pick = "󰁂"
+bisect = ""
+am = ""
+am_or_rebase = "/ AM/REBASE"
+
+[jobs]
+symbol = " "
+
+[conda]
+symbol = " "
+
+[status]
+symbol = " "
+not_executable_symbol = " "
+not_found_symbol = " "
+sigint_symbol = " "
+signal_symbol = " "
+
+[sudo]
+symbol = " "
+
+[direnv]
+symbol = " "
 
 [custom.git_remote_indicator]
 when = "git rev-parse --abbrev-ref @{u}"
 require_repo = true
-command = "gIt remote show -n"
+command = "git remote show -n"
 symbol = " "
 style = "darkred"
 
@@ -121,6 +152,7 @@ symbol = " "
 symbol = " "
 
 [hostname]
+ssh_only = false
 ssh_symbol = ""
 format = '$hostname $ssh_symbol '
 
@@ -132,7 +164,7 @@ symbol = " "
 format = " [$symbol$version]($style)"
 
 [deno]
-symbol = " "
+symbol = " "
 format = " [$symbol$version]($style)"
 style = "cyan"
 
@@ -140,6 +172,9 @@ style = "cyan"
 disabled = false
 format = '$symbol'
 [os.symbols]
+# Nerd Font glyphs only: starship counts an emoji (its NixOS default) as
+# one cell, terminals draw two, and the $fill line wraps.
+NixOS = " "
 Alpine = " "
 Amazon = " "
 Android = " "
@@ -152,6 +187,7 @@ FreeBSD = " "
 Kali = " "
 Linux = " "
 Macos = " "
+Pop = " "
 Manjaro = " "
 Mint = " "
 openSUSE = " "
