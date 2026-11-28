@@ -23,8 +23,10 @@ entries take precedence.
 Pull changes in the `skulls` checkout to update the linked skills.
 
 The oh-my-pi setup merges the fragments in `lib/omp/config` into
-`~/.omp/agent/config.yml`. Those settings keep omp on subscription and free
-models. Named sets of model roles live as overlays in `lib/omp/overlays`
+`~/.omp/agent/config.yml`. The merged settings keep omp on subscription and
+free models. The repo owns `retry.fallbackChains` and `modelPresets`, so each
+run replaces the first and removes the second.
+Named sets of model roles live as overlays in `lib/omp/overlays`
 and apply to one session at a time: `ompo gpt` starts omp with the GPT
 roles. The `ompp` shell function starts a session that may also use
 pay-per-token providers: `ompp` alone adds paid fallbacks, and

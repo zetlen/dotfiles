@@ -79,6 +79,19 @@ install_omp() {
         flog_log "Backed up existing settings to ${live}.bak"
     fi
 
+    # The repo owns these maps outright. merge_fragments never deletes a key,
+    # so an entry removed from managed.yml, or a preset omp saved, would
+    # otherwise stay in the live file. A stale preset can route a session to
+    # pay-per-token models.
+    if [ -s "$live" ]; then
+        if ! yq eval 'del(.modelPresets) | del(.retry.fallbackChains)' "$live" >"${live}.tmp" ||
+            ! mv "${live}.tmp" "$live"; then
+            rm -f "${live}.tmp"
+            flog_error "Could not clear repo-owned omp settings from $live."
+            return 1
+        fi
+    fi
+
     merge_fragments "$live" "$fragments/defaults.yml" "$live" "$fragments/managed.yml" || return 1
     flog_success "Merged omp settings into $live"
 }
