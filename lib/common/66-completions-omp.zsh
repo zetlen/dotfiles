@@ -9,9 +9,13 @@ _ompo() {
 }
 
 _ompp() {
-    local -a setups
+    local -a setups overlays
     setups=(default "$DOTFILE_PATH"/lib/omp/overlays/metered/*.yml(N:t:r))
-    (( CURRENT == 2 )) && _describe 'metered setup' setups
+    overlays=("$DOTFILE_PATH"/lib/omp/overlays/*.yml(N:t:r))
+    overlays=(${overlays:#metered})
+    (( CURRENT == 2 )) || return
+    _describe 'metered setup' setups
+    _describe 'subscription overlay' overlays
 }
 
 # This file is sourced before compinit runs, and compinit must only run once

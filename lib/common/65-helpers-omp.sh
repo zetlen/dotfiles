@@ -20,15 +20,18 @@ ompo() {
 }
 
 # Starts omp with lib/omp/overlays/metered.yml, which allows pay-per-token
-# providers and fallbacks for this session only. A first argument naming an
-# overlay in lib/omp/overlays/metered (gemini, glm, ...) loads it as well;
-# "default" keeps the config.yml roles.
+# providers and fallbacks for this session only. A first argument naming a
+# metered setup (gemini, glm, ...) or a subscription overlay (claude, gpt,
+# ...) loads it as well; "default" keeps the config.yml roles.
 ompp() {
     local dir="$DOTFILE_PATH/lib/omp/overlays" setup=()
     if [ "$1" = default ]; then
         shift
     elif [ -n "$1" ] && [ -f "$dir/metered/$1.yml" ]; then
         setup=(--config "$dir/metered/$1.yml")
+        shift
+    elif [ -n "$1" ] && [ "$1" != metered ] && [ -f "$dir/$1.yml" ]; then
+        setup=(--config "$dir/$1.yml")
         shift
     fi
     omp --config "$dir/metered.yml" "${setup[@]}" "$@"
