@@ -57,8 +57,6 @@ contextPromotion:
   enabled: true
 autolearn:
   enabled: true
-bashInterceptor:
-  enabled: true
 # Load ~/.claude (skills, commands) without the heavy MCP servers Claude Code
 # carries there. Do not add claude-plugins to disabledProviders: omp's own
 # marketplace plugins load through that provider too.
