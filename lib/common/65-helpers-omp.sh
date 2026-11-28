@@ -2,8 +2,14 @@
 # process, without writing ~/.omp/agent/config.yml.
 
 # Starts omp with the named subscription overlay (claude, gpt, ...).
+# "default" starts omp with the config.yml roles and no overlay.
 ompo() {
     local dir="$DOTFILE_PATH/lib/omp/overlays"
+    if [ "$1" = default ]; then
+        shift
+        omp "$@"
+        return
+    fi
     if [ -z "$1" ] || [ "$1" = metered ] || [ ! -f "$dir/$1.yml" ]; then
         echo "ompo: no overlay named '$1' in $dir" >&2
         return 1
@@ -15,10 +21,13 @@ ompo() {
 
 # Starts omp with lib/omp/overlays/metered.yml, which allows pay-per-token
 # providers and fallbacks for this session only. A first argument naming an
-# overlay in lib/omp/overlays/metered (gemini, glm, ...) loads it as well.
+# overlay in lib/omp/overlays/metered (gemini, glm, ...) loads it as well;
+# "default" keeps the config.yml roles.
 ompp() {
     local dir="$DOTFILE_PATH/lib/omp/overlays" setup=()
-    if [ -n "$1" ] && [ -f "$dir/metered/$1.yml" ]; then
+    if [ "$1" = default ]; then
+        shift
+    elif [ -n "$1" ] && [ -f "$dir/metered/$1.yml" ]; then
         setup=(--config "$dir/metered/$1.yml")
         shift
     fi

@@ -1,16 +1,16 @@
 # Completion for ompo and ompp (lib/common/65-helpers-omp.sh): the first
-# argument completes overlay names.
+# argument completes overlay names, plus "default" for the config.yml roles.
 
 _ompo() {
     local -a overlays
-    overlays=("$DOTFILE_PATH"/lib/omp/overlays/*.yml(N:t:r))
+    overlays=(default "$DOTFILE_PATH"/lib/omp/overlays/*.yml(N:t:r))
     overlays=(${overlays:#metered})
     (( CURRENT == 2 )) && _describe 'overlay' overlays
 }
 
 _ompp() {
     local -a setups
-    setups=("$DOTFILE_PATH"/lib/omp/overlays/metered/*.yml(N:t:r))
+    setups=(default "$DOTFILE_PATH"/lib/omp/overlays/metered/*.yml(N:t:r))
     (( CURRENT == 2 )) && _describe 'metered setup' setups
 }
 
