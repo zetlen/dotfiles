@@ -29,6 +29,7 @@ How changes move from a working tree to a default branch, and what reaches outsi
 
 ## My dotfiles
 - The files in `~/.config/agents/` are symlinks into `~/.dotfiles`, and `PROSE.md` holds the fuss counter that agents edit in place. Never run `git reset`, `git stash`, `git restore`, `git checkout`, or `git clean` in that repository. An uncommitted increment there is the record; losing it hides a rename.
+- Commit directly to `main` in `~/.dotfiles`; no branches or pull requests there.
 
 ## Project tooling
 - Reusable project commands go in a Makefile, or the project's existing task runner. Do not add mise tasks. mise is my version manager; the repository does not depend on it.
