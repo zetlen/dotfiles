@@ -1,4 +1,13 @@
+# Remove the opencode-go entry once omp is past 19.2.1 (fix: can1357/oh-my-pi#20582).
+# 19.2.1 takes the provider's usage base URL from the first opencode-go model
+# with a baseUrl, which can be jev-1.13-free on /inference/systemone, so /usage
+# 404s. Pinning baseUrl here fixes that. The api names one no opencode-go model
+# uses, so every model keeps its own endpoint. A bare provider-wide baseUrl
+# would re-route chat models and break them (see #20581).
 providers:
+  opencode-go:
+    api: workers-ai-systemone
+    baseUrl: https://opencode.ai/inference/go
   openrouter:
     modelOverrides:
       # OpenRouter's auto routers read their settings from the auto-router
