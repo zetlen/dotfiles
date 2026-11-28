@@ -1,0 +1,9 @@
+# OpenCode Go for every role. Run with `ompo go`.
+# smol, tiny, and judge already use Go in config.yml. A null role hides the
+# config.yml value, so advisor resolves through slow. When Go's quota runs
+# out, the managed fallback chains move to the subscriptions.
+modelRoles:
+  default: opencode-go/kimi-k3.1-pro
+  task: opencode-go/kimi-k3.1-pro
+  slow: opencode-go/gemini-4-argon:high
+  advisor: null

@@ -3,7 +3,7 @@ modelRoles:
   smol: opencode-go/deepseek-v4.1-flash
   slow: openai-codex/gpt-6.2-astra:high
   tiny: opencode-go/qwen3.8-flash
-  task: anthropic/claude-sonnet-5-5
+  task: opencode-go/kimi-k3.1-pro
   advisor: openai-codex/gpt-6.2-sol
   judge: opencode-go/jev-1.14
   image: openai-codex/gpt-image-2

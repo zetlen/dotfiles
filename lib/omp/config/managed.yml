@@ -94,21 +94,25 @@ retry:
   # with paid entries for the ompp shell function; keep the two in step.
   #
   # Each tier list is keyed by every model in it. omp drops the failing
-  # model's own entry, so each member falls to the others in order: the other
-  # subscription first, then opencode-go, then a free opencode-go model.
+  # model's own entry, so each member falls to the others in order: the
+  # tier's opencode-go models first, then the subscription models, then a
+  # free opencode-go model. opencode-go has no build of the Opus, Sol, Fable,
+  # Astra, Sonnet, or Terra models, so those tiers fall to its frontier models.
   # A model key takes precedence over its provider's wildcard key, and the
   # default chain covers every model no key names.
   fallbackChains:
     anthropic/claude-opus-5-5: &frontier
-      - anthropic/claude-opus-5-5
-      - openai-codex/gpt-6.2-sol
       - opencode-go/kimi-k3.1-pro
       - opencode-go/gemini-4-argon
+      - anthropic/claude-opus-5-5
+      - openai-codex/gpt-6.2-sol
       - opencode-go/beam-free
     openai-codex/gpt-6.2-sol: *frontier
     opencode-go/kimi-k3.1-pro: *frontier
     opencode-go/gemini-4-argon: *frontier
     anthropic/claude-fable-5-2: &heavy
+      - opencode-go/kimi-k3.1-pro
+      - opencode-go/gemini-4-argon
       - anthropic/claude-fable-5-2
       - openai-codex/gpt-6.2-astra
       - anthropic/claude-opus-5-5
@@ -116,10 +120,10 @@ retry:
       - opencode-go/beam-free
     openai-codex/gpt-6.2-astra: *heavy
     anthropic/claude-sonnet-5-5: &mid
-      - anthropic/claude-sonnet-5-5
-      - openai-codex/gpt-6.1-terra
       - opencode-go/kimi-k3.1-pro
       - opencode-go/gemini-4-argon
+      - anthropic/claude-sonnet-5-5
+      - openai-codex/gpt-6.1-terra
       - opencode-go/beam-free
     openai-codex/gpt-6.1-terra: *mid
     anthropic/claude-haiku-5-5: &small
@@ -142,7 +146,7 @@ retry:
     # Kind roles never use the default chain. Unset, they use omp's built-in
     # lists, which name pay-per-token OpenRouter and opencode-zen models.
     judge:
-      - opencode-go/jev-1.13-free
+      - opencode-go/jev-1.14
       - opencode-go/gpt-6-luna-decision
       - "@tiny"
     image: []

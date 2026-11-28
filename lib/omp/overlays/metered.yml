@@ -10,10 +10,10 @@ disabledProviders:
 retry:
   fallbackChains:
     anthropic/claude-opus-5-5: &frontier
-      - anthropic/claude-opus-5-5
-      - openai-codex/gpt-6.2-sol
       - opencode-go/kimi-k3.1-pro
       - opencode-go/gemini-4-argon
+      - anthropic/claude-opus-5-5
+      - openai-codex/gpt-6.2-sol
       - opencode-zen/claude-opus-5-5
       - opencode-zen/gpt-6.2-sol
       - opencode-go/beam-free
@@ -21,6 +21,8 @@ retry:
     opencode-go/kimi-k3.1-pro: *frontier
     opencode-go/gemini-4-argon: *frontier
     anthropic/claude-fable-5-2: &heavy
+      - opencode-go/kimi-k3.1-pro
+      - opencode-go/gemini-4-argon
       - anthropic/claude-fable-5-2
       - openai-codex/gpt-6.2-astra
       - anthropic/claude-opus-5-5
@@ -30,10 +32,10 @@ retry:
       - opencode-go/beam-free
     openai-codex/gpt-6.2-astra: *heavy
     anthropic/claude-sonnet-5-5: &mid
-      - anthropic/claude-sonnet-5-5
-      - openai-codex/gpt-6.1-terra
       - opencode-go/kimi-k3.1-pro
       - opencode-go/gemini-4-argon
+      - anthropic/claude-sonnet-5-5
+      - openai-codex/gpt-6.1-terra
       - opencode-zen/claude-sonnet-5-5
       - opencode-go/beam-free
     openai-codex/gpt-6.1-terra: *mid
@@ -57,7 +59,7 @@ retry:
     openai-codex/*: *frontier
     default: *frontier
     judge:
-      - opencode-go/jev-1.13-free
+      - opencode-go/jev-1.14
       - opencode-go/gpt-6-luna-decision
       - opencode-zen/jev-1.14
       - "@tiny"
