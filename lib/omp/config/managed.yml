@@ -65,10 +65,13 @@ bashInterceptor:
 enabledProviders:
   - claude
 # No local model servers run here; skip their startup discovery probes.
+# opencode-zen is pay-per-token, and its free models refuse clients other
+# than OpenCode, so it stays off. The ompp shell function turns it back on.
 disabledProviders:
   - ollama
   - lm-studio
   - llama.cpp
+  - opencode-zen
 disabledExtensions:
   - mcp:chrome-devtools
   - mcp:context7:context7
@@ -87,45 +90,64 @@ retry:
   # limited model first. Off, a turn with signed thinking retries up to
   # maxRetries times before the chain is reached.
   rateLimitWalksChain: true
-  # Fallbacks stay on subscriptions or free models. omp switches models
+  # Fallbacks stay on subscriptions and free models. omp switches models
   # without asking once a quota is exhausted, so a pay-per-token entry here
-  # spends money silently. Each Claude or GPT chain tries the other
-  # subscription first, then opencode-go, so an outage or a limit at one
-  # vendor does not stop work. A model key takes precedence over its
-  # provider's wildcard key.
+  # spends money silently. lib/omp/overlays/metered.yml restates these chains
+  # with paid entries for the ompp shell function; keep the two in step.
+  #
+  # Each tier list is keyed by every model in it. omp drops the failing
+  # model's own entry, so each member falls to the others in order: the other
+  # subscription first, then opencode-go, then a free opencode-go model.
+  # A model key takes precedence over its provider's wildcard key, and the
+  # default chain covers every model no key names.
   fallbackChains:
-    default:
-      - opencode-zen/big-pickle
-    anthropic/claude-opus-5-5:
+    anthropic/claude-opus-5-5: &frontier
+      - anthropic/claude-opus-5-5
       - openai-codex/gpt-6.2-sol
       - opencode-go/kimi-k3.1-pro
       - opencode-go/gemini-4-argon
-    anthropic/claude-sonnet-5-5:
+      - opencode-go/beam-free
+    openai-codex/gpt-6.2-sol: *frontier
+    opencode-go/kimi-k3.1-pro: *frontier
+    opencode-go/gemini-4-argon: *frontier
+    anthropic/claude-fable-5-2: &heavy
+      - anthropic/claude-fable-5-2
+      - openai-codex/gpt-6.2-astra
+      - anthropic/claude-opus-5-5
+      - openai-codex/gpt-6.2-sol
+      - opencode-go/beam-free
+    openai-codex/gpt-6.2-astra: *heavy
+    anthropic/claude-sonnet-5-5: &mid
+      - anthropic/claude-sonnet-5-5
       - openai-codex/gpt-6.1-terra
       - opencode-go/kimi-k3.1-pro
       - opencode-go/gemini-4-argon
-    anthropic/claude-haiku-5-5:
-      - opencode-go/claude-haiku-5-5
+      - opencode-go/beam-free
+    openai-codex/gpt-6.1-terra: *mid
+    anthropic/claude-haiku-5-5: &small
+      # The failing model's own id on opencode-go, when opencode-go carries it.
+      - opencode-go/*
+      - anthropic/claude-haiku-5-5
       - openai-codex/gpt-6-luna
       - opencode-go/gpt-6-luna
-    anthropic/*:
-      - openai-codex/gpt-6.2-astra
-      - opencode-go/kimi-k3.1-pro
-      - opencode-go/gemini-4-argon
-    openai-codex/gpt-6.2-sol:
-      - anthropic/claude-opus-5-5
-      - opencode-go/kimi-k3.1-pro
-      - opencode-go/gemini-4-argon
-    openai-codex/gpt-6-luna:
-      - opencode-go/gpt-6-luna
-      - anthropic/claude-haiku-5-5
-      - opencode-go/claude-haiku-5-5
-    openai-codex/*:
-      - anthropic/claude-opus-5-5
-      - opencode-go/kimi-k3.1-pro
-      - opencode-go/gemini-4-argon
-    opencode-go/jev-1.14:
-      - opencode-zen/jev-1.13-free
+      - opencode-go/deepseek-v4.1-flash
+      - opencode-go/qwen3.8-flash
+      - opencode-go/hy4-flash-free
+    openai-codex/gpt-6-luna: *small
+    opencode-go/claude-haiku-5-5: *small
+    opencode-go/gpt-6-luna: *small
+    opencode-go/deepseek-v4.1-flash: *small
+    opencode-go/qwen3.8-flash: *small
+    anthropic/*: *frontier
+    openai-codex/*: *frontier
+    default: *frontier
+    # Kind roles never use the default chain. Unset, they use omp's built-in
+    # lists, which name pay-per-token OpenRouter and opencode-zen models.
+    judge:
+      - opencode-go/jev-1.13-free
+      - opencode-go/gpt-6-luna-decision
+      - "@tiny"
+    image: []
 steeringMode: one-at-a-time
 interruptMode: immediate
 error:
@@ -137,98 +159,3 @@ compaction:
   experimentalContextManagement: true
 edit:
   mode: hashline
-modelPresets:
-  claude:
-    modelRoles:
-      default: anthropic/claude-opus-5-5
-      task: anthropic/claude-sonnet-5-5
-      smol: anthropic/claude-sonnet-5-5
-      slow: anthropic/claude-fable-5-2:high
-      tiny: anthropic/claude-haiku-5-5
-      judge: opencode-go/jev-1.14
-    defaultThinkingLevel: auto
-  openrouter-auto:
-    modelRoles:
-      default: openrouter/openrouter/auto-code
-      slow: openrouter/openrouter/auto:high
-      smol: openrouter/~deepseek/deepseek-flash-latest
-      task: openrouter/~deepseek/deepseek-flash-latest
-      tiny: openrouter/~z-ai/glm-flash-latest
-      judge: opencode-go/jev-1.14
-      image: openrouter/meta/muse-image
-    defaultThinkingLevel: auto
-  claude-advisor-astra:
-    modelRoles:
-      default: anthropic/claude-opus-5-5
-      task: anthropic/claude-sonnet-5-5
-      smol: anthropic/claude-sonnet-5-5
-      tiny: anthropic/claude-haiku-5-5
-      advisor: openai-codex/gpt-6.2-astra:high
-      judge: opencode-go/jev-1.14
-    defaultThinkingLevel: auto
-  claude-advisor-argon:
-    modelRoles:
-      default: anthropic/claude-opus-5-5
-      task: anthropic/claude-sonnet-5-5
-      smol: anthropic/claude-sonnet-5-5
-      tiny: anthropic/claude-haiku-5-5
-      advisor: opencode-go/gemini-4-argon:high
-      judge: opencode-go/jev-1.14
-    defaultThinkingLevel: auto
-  # Only subscription (anthropic, openai-codex, opencode-go) and free models.
-  bouba:
-    modelRoles:
-      default: anthropic/claude-opus-5-5
-      slow: openai-codex/gpt-6.2-astra:high
-      advisor: openai-codex/gpt-6.2-sol
-      task: anthropic/claude-sonnet-5-5
-      smol: opencode-go/deepseek-v4.1-flash
-      tiny: opencode-go/qwen3.8-flash
-      judge: opencode-go/jev-1.14
-    defaultThinkingLevel: auto
-  gemini:
-    modelRoles:
-      default: openrouter/~google/gemini-pro-latest
-      task: openrouter/~google/gemini-flash-latest
-      smol: openrouter/~google/gemini-flash-latest
-      tiny: openrouter/google/gemini-3.5-flash-lite
-      slow: openrouter/~google/gemini-pro-latest:high
-      judge: opencode-go/jev-1.14
-    defaultThinkingLevel: auto
-  gemini-claude:
-    modelRoles:
-      default: openrouter/~google/gemini-pro-latest
-      task: openrouter/~google/gemini-flash-latest
-      smol: openrouter/~google/gemini-flash-latest
-      tiny: openrouter/google/gemini-3.5-flash-lite
-      slow: openrouter/~google/gemini-pro-latest:high
-      advisor: anthropic/claude-fable-5-2:high
-      judge: opencode-go/jev-1.14
-    defaultThinkingLevel: auto
-  gpt:
-    modelRoles:
-      default: openai-codex/gpt-6.2-sol
-      task: openai-codex/gpt-6.1-terra
-      smol: openai-codex/gpt-6-luna:auto
-      slow: openai-codex/gpt-6.2-astra:high
-      judge: opencode-go/jev-1.14
-    defaultThinkingLevel: auto
-  muse:
-    modelRoles:
-      default: openrouter/meta/muse-spark-1.3
-      task: openrouter/meta/muse-ember
-      smol: openrouter/meta/muse-ember
-      tiny: openrouter/meta/muse-ember
-      slow: openrouter/meta/muse-wonder:high
-      judge: opencode-go/jev-1.14
-    defaultThinkingLevel: auto
-  glm:
-    modelRoles:
-      default: openrouter/~z-ai/glm-latest
-      task: openrouter/~z-ai/glm-flash-latest
-      smol: openrouter/~z-ai/glm-flash-latest
-      tiny: openrouter/~z-ai/glm-flash-latest
-      vision: openrouter/~z-ai/glm-flash-latest
-      slow: openrouter/~z-ai/glm-latest:high
-      judge: opencode-go/jev-1.14
-    defaultThinkingLevel: auto

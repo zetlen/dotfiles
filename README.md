@@ -23,7 +23,12 @@ entries take precedence.
 Pull changes in the `skulls` checkout to update the linked skills.
 
 The oh-my-pi setup merges the fragments in `lib/omp/config` into
-`~/.omp/agent/config.yml`.
+`~/.omp/agent/config.yml`. Those settings keep omp on subscription and free
+models. Named sets of model roles live as overlays in `lib/omp/overlays`
+and apply to one session at a time: `ompo gpt` starts omp with the GPT
+roles. The `ompp` shell function starts a session that may also use
+pay-per-token providers: `ompp` alone adds paid fallbacks, and
+`ompp gemini` also selects the Gemini roles from `lib/omp/overlays/metered`.
 
 The Codex step links the shared `AGENTS.md` into `$CODEX_HOME` or `~/.codex`.
 The Claude settings fragments select Context7 and Worktrunk for both harnesses.

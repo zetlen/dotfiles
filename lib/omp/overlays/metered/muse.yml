@@ -1,0 +1,10 @@
+# Meta Muse through OpenRouter. Run with `ompp muse`.
+# A null role hides the config.yml value, so that role resolves through its
+# built-in fallback (advisor through slow).
+modelRoles:
+  default: openrouter/meta/muse-spark-1.3
+  task: openrouter/meta/muse-ember
+  smol: openrouter/meta/muse-ember
+  tiny: openrouter/meta/muse-ember
+  slow: openrouter/meta/muse-wonder:high
+  advisor: null

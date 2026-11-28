@@ -1,0 +1,11 @@
+# GLM through OpenRouter. Run with `ompp glm`.
+# A null role hides the config.yml value, so that role resolves through its
+# built-in fallback (advisor through slow).
+modelRoles:
+  default: openrouter/~z-ai/glm-latest
+  task: openrouter/~z-ai/glm-flash-latest
+  smol: openrouter/~z-ai/glm-flash-latest
+  tiny: openrouter/~z-ai/glm-flash-latest
+  vision: openrouter/~z-ai/glm-flash-latest
+  slow: openrouter/~z-ai/glm-latest:high
+  advisor: null

@@ -1,0 +1,10 @@
+# GPT for every role. Run with `ompo gpt`.
+# A null role hides the config.yml value, so that role resolves through its
+# built-in fallback (tiny through smol, advisor through slow).
+modelRoles:
+  default: openai-codex/gpt-6.2-sol
+  task: openai-codex/gpt-6.1-terra
+  smol: openai-codex/gpt-6-luna:auto
+  slow: openai-codex/gpt-6.2-astra:high
+  tiny: null
+  advisor: null

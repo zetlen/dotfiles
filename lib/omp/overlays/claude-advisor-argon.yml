@@ -1,0 +1,11 @@
+# Claude roles with Gemini 4 Argon as the advisor.
+# Run with `ompo claude-advisor-argon`.
+# A null role hides the config.yml value, so that role resolves through its
+# built-in fallback (slow through default).
+modelRoles:
+  default: anthropic/claude-opus-5-5
+  task: anthropic/claude-sonnet-5-5
+  smol: anthropic/claude-sonnet-5-5
+  tiny: anthropic/claude-haiku-5-5
+  advisor: opencode-go/gemini-4-argon:high
+  slow: null

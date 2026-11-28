@@ -1,0 +1,63 @@
+# Loaded by the ompp shell function for sessions that may spend money.
+# It turns opencode-zen back on and adds pay-per-token entries after the
+# subscription entries of lib/omp/config/managed.yml. An overlay replaces a
+# chain it names as a whole, so each chain here restates the managed one;
+# keep the two in step.
+disabledProviders:
+  - ollama
+  - lm-studio
+  - llama.cpp
+retry:
+  fallbackChains:
+    anthropic/claude-opus-5-5: &frontier
+      - anthropic/claude-opus-5-5
+      - openai-codex/gpt-6.2-sol
+      - opencode-go/kimi-k3.1-pro
+      - opencode-go/gemini-4-argon
+      - opencode-zen/claude-opus-5-5
+      - opencode-zen/gpt-6.2-sol
+      - opencode-go/beam-free
+    openai-codex/gpt-6.2-sol: *frontier
+    opencode-go/kimi-k3.1-pro: *frontier
+    opencode-go/gemini-4-argon: *frontier
+    anthropic/claude-fable-5-2: &heavy
+      - anthropic/claude-fable-5-2
+      - openai-codex/gpt-6.2-astra
+      - anthropic/claude-opus-5-5
+      - openai-codex/gpt-6.2-sol
+      - opencode-zen/claude-fable-5-2
+      - opencode-zen/gpt-6.2-astra
+      - opencode-go/beam-free
+    openai-codex/gpt-6.2-astra: *heavy
+    anthropic/claude-sonnet-5-5: &mid
+      - anthropic/claude-sonnet-5-5
+      - openai-codex/gpt-6.1-terra
+      - opencode-go/kimi-k3.1-pro
+      - opencode-go/gemini-4-argon
+      - opencode-zen/claude-sonnet-5-5
+      - opencode-go/beam-free
+    openai-codex/gpt-6.1-terra: *mid
+    anthropic/claude-haiku-5-5: &small
+      # The failing model's own id on opencode-go, when opencode-go carries it.
+      - opencode-go/*
+      - anthropic/claude-haiku-5-5
+      - openai-codex/gpt-6-luna
+      - opencode-go/gpt-6-luna
+      - opencode-go/deepseek-v4.1-flash
+      - opencode-go/qwen3.8-flash
+      - opencode-zen/claude-haiku-5-5
+      - opencode-zen/gpt-6-luna
+      - opencode-go/hy4-flash-free
+    openai-codex/gpt-6-luna: *small
+    opencode-go/claude-haiku-5-5: *small
+    opencode-go/gpt-6-luna: *small
+    opencode-go/deepseek-v4.1-flash: *small
+    opencode-go/qwen3.8-flash: *small
+    anthropic/*: *frontier
+    openai-codex/*: *frontier
+    default: *frontier
+    judge:
+      - opencode-go/jev-1.13-free
+      - opencode-go/gpt-6-luna-decision
+      - opencode-zen/jev-1.14
+      - "@tiny"
