@@ -1,0 +1,25 @@
+# Completion for ompo and ompp (lib/common/65-helpers-omp.sh): the first
+# argument completes overlay names.
+
+_ompo() {
+    local -a overlays
+    overlays=("$DOTFILE_PATH"/lib/omp/overlays/*.yml(N:t:r))
+    overlays=(${overlays:#metered})
+    (( CURRENT == 2 )) && _describe 'overlay' overlays
+}
+
+_ompp() {
+    local -a setups
+    setups=("$DOTFILE_PATH"/lib/omp/overlays/metered/*.yml(N:t:r))
+    (( CURRENT == 2 )) && _describe 'metered setup' setups
+}
+
+# This file is sourced before compinit runs, and compinit must only run once
+# (after all fpath changes) or the zcompdump cache rebuilds on every startup.
+# skel/.zshrc calls this after its compinit; the guard covers any other entry
+# point where the completion system never comes up.
+__omp_register_completions() {
+    (( $+functions[compdef] )) || return 0
+    compdef _ompo ompo
+    compdef _ompp ompp
+}
