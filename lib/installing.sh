@@ -21,6 +21,12 @@ link_or_warn() {
     fi
 }
 
+force_sync_link() {
+    flog_warn "FORCE_SYNC_LINKS=1, overwriting"
+    rm "$2"
+    link_or_warn "$1" "$2" "$3"
+}
+
 install_optional_tools() {
     local entry command tool status=0
 
@@ -130,9 +136,16 @@ sync_links_from_dir() {
             tgt_orig="$(normalize_dir "$tgt_orig")"
             if [ "$tgt_orig" = "$src_path" ]; then
                 flog_log "$f is already symlinked to $src_path"
+                if [ "$FORCE_SYNC_LINKS" = "1" ]; then
+                    force_sync_link "$src_path" "$tgt_path" "$f"
+                fi
             elif [ "${tgt_orig#$DOTFILE_PATH}" = "$tgt_orig" ]; then
                 flog_warn "$f is already symlinked to ${tgt_orig}."
-                flog_warn "Not symlinking $src_path because $f is already symlinked to $tgt_orig."
+                if [ "$FORCE_SYNC_LINKS" = "1" ]; then
+                    force_sync_link "$src_path" "$tgt_path" "$f"
+                else
+                    flog_warn "Not symlinking $src_path because $f is already symlinked to $tgt_orig."
+                fi
             else
                 flog_log "Updating symlink of $f to $src_path"
                 rm "$tgt_path"
