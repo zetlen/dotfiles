@@ -6,12 +6,13 @@ git clone https://github.com/zetlen/dotfiles.git .dotfiles && \
 
 ### Optional tools
 
-The optional tools step offers Neovim, Claude Code, Codex, and oh-my-pi
-individually. Mise records accepted agent installs in its global config. The
-Neovim option links the editor toolchain config, which includes language
-servers. Run the installer interactively to opt in. `-y` skips new optional
-installs. The configuration steps also run on machines where you skip these
-installs.
+The optional tools step offers Neovim, Claude Code, Codex, oh-my-pi, and herdr
+individually. Mise records accepted installs in its global config. The herdr
+plugin step installs the plugins in `lib/herdr/plugins` only where herdr is
+installed. The Neovim option links the editor toolchain config, which includes
+language servers. Run the installer interactively to opt in. `-y` skips new
+optional installs. The configuration steps also run on machines where you skip
+these installs.
 
 ### Agent setup
 

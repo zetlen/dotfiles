@@ -195,7 +195,7 @@ run_dotfile_steps() {
         if flog_confirm "Install Neovim and its language servers with mise?"; then
             install_optional_neovim || status=1
         fi
-        install_optional_tools claude:claude-code codex:codex omp:github:can1357/oh-my-pi || status=1
+        install_optional_tools claude:claude-code codex:codex omp:oh-my-pi herdr:herdr || status=1
         return "$status"
     }
 
