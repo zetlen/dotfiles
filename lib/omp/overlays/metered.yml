@@ -49,7 +49,7 @@ retry:
       - opencode-go/qwen3.8-flash
       - opencode-zen/claude-haiku-5-5
       - opencode-zen/gpt-6-luna
-      - opencode-go/hy4-flash-free
+      - opencode-go/beam-free
     openai-codex/gpt-6-luna: *small
     opencode-go/claude-haiku-5-5: *small
     opencode-go/gpt-6-luna: *small

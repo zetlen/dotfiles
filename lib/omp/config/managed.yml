@@ -134,7 +134,7 @@ retry:
       - opencode-go/gpt-6-luna
       - opencode-go/deepseek-v4.1-flash
       - opencode-go/qwen3.8-flash
-      - opencode-go/hy4-flash-free
+      - opencode-go/beam-free
     openai-codex/gpt-6-luna: *small
     opencode-go/claude-haiku-5-5: *small
     opencode-go/gpt-6-luna: *small
