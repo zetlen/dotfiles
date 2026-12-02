@@ -106,7 +106,6 @@ retry:
       - opencode-go/gemini-4-argon
       - anthropic/claude-opus-5-5
       - openai-codex/gpt-6.2-sol
-      - opencode-go/beam-free
     openai-codex/gpt-6.2-sol: *frontier
     opencode-go/kimi-k3.1-pro: *frontier
     opencode-go/gemini-4-argon: *frontier
@@ -117,14 +116,12 @@ retry:
       - openai-codex/gpt-6.2-astra
       - anthropic/claude-opus-5-5
       - openai-codex/gpt-6.2-sol
-      - opencode-go/beam-free
     openai-codex/gpt-6.2-astra: *heavy
     anthropic/claude-sonnet-5-5: &mid
       - opencode-go/kimi-k3.1-pro
       - opencode-go/gemini-4-argon
       - anthropic/claude-sonnet-5-5
       - openai-codex/gpt-6.1-terra
-      - opencode-go/beam-free
     openai-codex/gpt-6.1-terra: *mid
     anthropic/claude-haiku-5-5: &small
       # The failing model's own id on opencode-go, when opencode-go carries it.
@@ -134,7 +131,6 @@ retry:
       - opencode-go/gpt-6-luna
       - opencode-go/deepseek-v4.1-flash
       - opencode-go/qwen3.8-flash
-      - opencode-go/beam-free
     openai-codex/gpt-6-luna: *small
     opencode-go/claude-haiku-5-5: *small
     opencode-go/gpt-6-luna: *small
