@@ -7,3 +7,13 @@ model_reasoning_summary: auto
 hide_agent_reasoning: false
 tui:
   vim_mode_default: true
+  status_line:
+    - model-with-reasoning
+    - current-dir
+    - thread-name
+    - git-branch
+    - pull-request-number
+    - context-used
+    - five-hour-limit
+    - weekly-limit
+  status_line_use_colors: true
