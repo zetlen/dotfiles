@@ -8,7 +8,7 @@ All files below are located in one folder, `~/.config/agents/`, so the filename 
 
 ## References
 
-Every `##` and `###` header in these files starts with a section number. `##` sections are numbered in hundreds. A `###` subsection is numbered in tens between its parent's number and the next `##` section's, such as `### 210` under `## 200`. A new section takes an unused number between its neighbours. Never renumber an existing section, because citations depend on its number.
+Every `##` and `###` header in these files starts with a section number. `##` sections are numbered in hundreds. A `###` subsection is numbered in tens between its parent's number and the next `##` section's, such as `### 210` under `## 200`. Do not use `####` or deeper headers in these files. A new section takes an unused number between its neighbours. Never renumber an existing section, because citations depend on its number.
 
 When referencing clauses, here is the format: `<basename>#<number>[.index]`. `<basename>` is the basename of the file in which the clause was found, e.g. `TESTING` for `TESTING.md`. `<number>` is the section number of the header exactly at, or immediately preceding, the referenced line. `.index` (1-indexed) is the item's position if the clause is in an ordered or unordered list. Do not use line numbers in references. Example: `TESTING#300.2` is the second item under `## 300 Determinism` in `TESTING.md`.
 
