@@ -13,10 +13,17 @@ How changes move from a working tree to a default branch, and what reaches outsi
     main/       worktree of the default branch
     <branch>/   one worktree per other branch
   ```
-- To clone, run `type wtgc` to check that my `wtgc` shell function is loaded, then run `wtgc <url>`, or `wtgc <owner>/<repo>` for GitHub. It clones into `<repo_name>/.git` and creates the default branch's worktree with worktrunk. If `wtgc` is not loaded, clone normally and say so in your reply.
+- To clone, run `type wtgc` to check that my `wtgc` shell function is loaded, then run `wtgc <url>`, or `wtgc <owner>/<repo>` for GitHub. It clones into `<repo_name>/.git`, keeps only the default branch as a local branch tracking `origin`, and creates its worktree with worktrunk. If `wtgc` is not loaded, stop and ask me how to clone.
 - To create a repository, run `wtgi <repo_name>`, my shell function that creates the bare repository and the default branch's worktree. If `wtgi` is not loaded, run `mkdir <repo_name> && git init --bare <repo_name>/.git`, then run `wt switch -c "$(git symbolic-ref --short HEAD)"` inside `<repo_name>` to create the same layout.
 - Manage worktrees with worktrunk, the `wt` command: `wt switch -c <branch>` creates a branch and its worktree, `wt switch <branch>` moves to an existing one, `wt list` lists them, and `wt remove` removes one. My worktrunk config, `~/.config/worktrunk/config.toml`, places each worktree at `<repo_name>/<branch>`.
 - Do not use a worktree tool from the harness, a plugin, or a skill if it would place the worktree anywhere other than `<repo_name>/<branch>`, such as `.worktrees/`, `.claude/worktrees/`, or a temporary directory. Use `wt` or the worktrunk plugin's skills instead.
+
+### Pitfalls of this layout
+- `<repo_name>/` itself is not a work tree. Git commands run there fail with `fatal: this operation must be run in a work tree`. Start sessions and do all work inside a worktree, such as `<repo_name>/main`.
+- My worktrunk config places worktrees in the parent of the repository path. For an ordinary clone, that parent is the folder that holds the clone: `wt switch -c topic` in `~/code/foo` creates `~/code/topic`. Before `wt switch -c`, run `git config --get core.bare`, which prints `true` inside a worktree of a bare repository. If it prints `false` and the repository is not `~/.dotfiles`, ask me before creating a worktree.
+- A plain `git clone --bare` leaves every branch local, with no upstream and no `origin/*` refs, so the default branch never moves on fetch and new worktrees start from an old commit. `wtgc` avoids this. In an existing bare repository where `git branch -vv` shows the default branch without `[origin/<branch>]`, run `git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*' && git fetch origin && git branch --set-upstream-to=origin/<branch> <branch>` to repair it.
+- `wt switch` changes directory only in a shell with worktrunk's shell integration. Agent shells usually lack it and print `Cannot change directory`; `cd` to the path that `wt` prints.
+- Worktree folders replace `/` in branch names with `-`: branch `feat/x` lives in `<repo_name>/feat-x`.
 
 ## Branches and pull requests
 - Work lands through a branch and a pull request, even on a solo project. Commit directly to the default branch only when I say so.

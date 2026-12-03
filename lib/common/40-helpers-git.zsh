@@ -58,8 +58,18 @@ wtgc() {
     cd "$_name" &&
         git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*' &&
         git fetch origin &&
-        git remote set-head origin --auto &&
-        wt switch "$(git rev-parse --abbrev-ref origin/HEAD | sed 's|^origin/||')"
+        git remote set-head origin --auto || return 1
+    local _default="$(git rev-parse --abbrev-ref origin/HEAD)"
+    _default="${_default#origin/}"
+    # `git clone --bare` copies every remote branch to a local branch with no
+    # upstream. Those local branches never move on fetch, so new worktrees would
+    # branch from a stale default. Keep only the default, tracking origin.
+    local _branch
+    for _branch in ${(f)"$(git for-each-ref --format='%(refname:short)' refs/heads)"}; do
+        [[ "$_branch" == "$_default" ]] || git branch --quiet -D "$_branch"
+    done
+    git branch --quiet --set-upstream-to="origin/$_default" "$_default" &&
+        wt switch "$_default"
 }
 
 # Create a new repository in the same layout as wtgc: a bare repo at <name>/.git
