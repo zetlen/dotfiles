@@ -6,6 +6,7 @@ sandbox_mode: workspace-write
 model_reasoning_summary: auto
 hide_agent_reasoning: false
 tui:
+  theme: monokai-extended
   vim_mode_default: true
   status_line:
     - model-with-reasoning
