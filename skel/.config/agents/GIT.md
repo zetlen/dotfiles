@@ -5,6 +5,19 @@ How changes move from a working tree to a default branch, and what reaches outsi
 ## Issues
 - When writing issue titles, use the following grammar convention: if the issue is a feature request, use "should" language, and if the issue is a bug, describe the buggy behavior in the present tense. If encountering issues that don't follow this convention, offer to rephrase them.
 
+## Repositories and worktrees
+- Unless I say otherwise, every repository you clone or create is a bare repository with its worktrees beside it:
+  ```
+  <repo_name>/
+    .git/       the bare repository
+    main/       worktree of the default branch
+    <branch>/   one worktree per other branch
+  ```
+- To clone, run `type wtgc` to check that my `wtgc` shell function is loaded, then run `wtgc <url>`, or `wtgc <owner>/<repo>` for GitHub. It clones into `<repo_name>/.git` and creates the default branch's worktree with worktrunk. If `wtgc` is not loaded, clone normally and say so in your reply.
+- To create a repository, run `mkdir <repo_name> && git init --bare -b main <repo_name>/.git`, then run `wt switch -c main` inside `<repo_name>` to create the first worktree.
+- Manage worktrees with worktrunk, the `wt` command: `wt switch -c <branch>` creates a branch and its worktree, `wt switch <branch>` moves to an existing one, `wt list` lists them, and `wt remove` removes one. My worktrunk config, `~/.config/worktrunk/config.toml`, places each worktree at `<repo_name>/<branch>`.
+- Do not use a worktree tool from the harness, a plugin, or a skill if it would place the worktree anywhere other than `<repo_name>/<branch>`, such as `.worktrees/`, `.claude/worktrees/`, or a temporary directory. Use `wt` or the worktrunk plugin's skills instead.
+
 ## Branches and pull requests
 - Work lands through a branch and a pull request, even on a solo project. Commit directly to the default branch only when I say so.
 - Before branching, before pushing, and before opening a pull request: fetch, fast-forward the local default branch, and rebase the working branch on it. `git fetch origin main && git log HEAD..origin/main --oneline` must print nothing. If the rebase is not trivial, ask before proceeding.
@@ -30,6 +43,7 @@ How changes move from a working tree to a default branch, and what reaches outsi
 ## My dotfiles
 - The files in `~/.config/agents/` are symlinks into `~/.dotfiles`, and `PROSE.md` holds the fuss counter that agents edit in place. Never run `git reset`, `git stash`, `git restore`, `git checkout`, or `git clean` in that repository. An uncommitted increment there is the record; losing it hides a rename.
 - Commit directly to `main` in `~/.dotfiles`; no branches or pull requests there.
+- `~/.dotfiles` is an ordinary clone, not a bare repository. My worktrunk config places its worktrees beside it as `dotfiles.<branch>`.
 
 ## Project tooling
 - Reusable project commands go in a Makefile, or the project's existing task runner. Do not add mise tasks. mise is my version manager; the repository does not depend on it.

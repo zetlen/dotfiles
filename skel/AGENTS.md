@@ -31,7 +31,7 @@ Read before and while coding, auditing, reviewing, or debugging UI, including we
 Read before and while writing prose text, including explanatory documentation, code comments, introductions, guides, instructions, reports, issues, pull requests, and agent instruction files.
 
 ### [Version control](GIT.md)
-Read before branching, committing, pushing, opening or merging a pull request, writing a CI workflow, adding project tooling, or touching a repository I do not own.
+Read before cloning or creating a repository, creating a worktree, branching, committing, pushing, opening or merging a pull request, writing a CI workflow, adding project tooling, or touching a repository I do not own.
 
 ### [Decisions](DECISIONS.md)
 Read before proposing a design, acting on a recorded decision, asking me a question, spending money, deploying, or choosing infrastructure.
