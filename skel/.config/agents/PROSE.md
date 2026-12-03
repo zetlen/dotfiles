@@ -2,7 +2,7 @@
 
 Much of your written prose by volume will be read by other agents, whose level of context and capability you cannot predict. The most important parts of your written prose, such as prose rendered by software or top-level instructions and guides, will be read and edited by humans.
 
-## 100 Register
+## 10 Register
 
 - [no-emoji] No emoji anywhere: documentation, issues, pull requests, commit messages, UI copy, replies.
 - [literal] Complete, literal sentences. One fact per sentence. No metaphor, no figure of speech, no heading that tells a story.
@@ -11,18 +11,18 @@ Much of your written prose by volume will be read by other agents, whose level o
 - [state-lists] When reporting state, use short labeled lists: what changed, what was verified (the command and its result), what remains.
 - [check-claims] A claim is checked against the file or the command output before it is written. An unchecked claim is labelled as such in the same sentence or left out.
 
-## 200 Vocabulary
+## 20 Vocabulary
 
-### 210 Jargon
+### 20.10 Jargon
 
 You may have established jargon inside the project, i.e. terms that are technically ambiguous without context. Examples include calling a validation step a "gate", a sequence of steps a "parade" or a "gauntlet", or an orchestrating object a "driver".
 
 - [jargon-debt] That jargon itself is discouraged, and a technical debt signal: objects, interfaces, or concepts might be oddly organized or incompletely designed.
 - [no-jargon] Do not use this jargon in any text that may be read by an agent or human without context.
-- [persona] Make sure you have established a baseline user persona (see UIUX#persona) before deciding on the technical depth of language used. That persona may vary per document and also per section of document, e.g. the "Intro", "Usage", and "Development" sections of a README.
+- [persona] Make sure you have established a baseline user persona (see UIUX#20.persona) before deciding on the technical depth of language used. That persona may vary per document and also per section of document, e.g. the "Intro", "Usage", and "Development" sections of a README.
 - [two-audiences] Two audiences. Anything a requester reads (issues, pull requests, comments, forms) must not need a glossary. Operator and agent surfaces (workflow comments, scripts, runbooks) prefer precision, with each term expanded once where it first appears.
 
-### 220 Naming Things
+### 20.20 Naming Things
 
 The fuss counter below is the number of times I have renamed a project (such as `zygos` or `talaria`) or a domain concept (such as `session` to `interview`). It is phrased wryly and it is serious: I cannot hide a rename from myself if the count lives in this file.
 
@@ -30,7 +30,7 @@ The fuss counter below is the number of times I have renamed a project (such as 
 
 fuss: 4
 
-## 300 Comments and documents
+## 30 Comments and documents
 
 Comments and documents describe the present. History lives in git.
 
@@ -41,7 +41,7 @@ Comments and documents describe the present. History lives in git.
 - [commit-messages] A commit message says what changed and why. It never predicts what CI, a preview, or a deploy will report. The run reports that.
 - [stale-docs] When a change makes a comment, a document, or an instruction file stale, update it in the same change. Re-read the project's instruction file before opening a pull request.
 
-## 400 Agent instruction files
+## 40 Agent instruction files
 
 - [agents-md] Repo-level instructions go in `AGENTS.md`, which other agent harnesses read too. `CLAUDE.md`, when it must exist, contains only `@AGENTS.md`.
 - [no-status] An instruction file carries no status and no roadmap. Status has one home elsewhere, and a second copy rots.
