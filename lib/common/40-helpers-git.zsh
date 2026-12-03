@@ -26,6 +26,42 @@ git_worktree_get_dir() {
     fi
 }
 
+# Clone into the bare-repo layout that the worktrunk config expects: the bare
+# repo lives at <name>/.git and worktrees sit beside it as <name>/<branch>.
+# Arguments go to `git clone --bare`; the repository URL must come last. A bare
+# `owner/repo` that is not a local path is cloned from GitHub with `gh`.
+wtgc() {
+    if i_dont_have wt; then
+        echo "wtgc: worktrunk (wt) is not installed; see https://github.com/max-sixty/worktrunk" >&2
+        return 1
+    fi
+    local _url="${@[-1]}"
+    local _name="${${${_url%/}%.git}%/}"
+    _name="${${_name##*/}##*:}"
+    if [[ -z "$_name" || -e "$_name" ]]; then
+        echo "wtgc: cannot clone into '$_name'" >&2
+        return 1
+    fi
+    local -a _clone=(git clone --bare "$@" "$_name/.git")
+    if [[ "$_url" =~ '^[^/:.][^/:]*/[^/:]+$' && ! -e "$_url" ]]; then
+        if i_dont_have gh; then
+            echo "wtgc: '$_url' looks like a GitHub repo, but gh is not installed" >&2
+            return 1
+        fi
+        _clone=(gh repo clone "$_url" "$_name/.git" -- --bare "${@[1,-2]}")
+    fi
+    mkdir "$_name" || return 1
+    if ! "${_clone[@]}"; then
+        rmdir "$_name" 2>/dev/null
+        return 1
+    fi
+    cd "$_name" &&
+        git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*' &&
+        git fetch origin &&
+        git remote set-head origin --auto &&
+        wt switch "$(git rev-parse --abbrev-ref origin/HEAD | sed 's|^origin/||')"
+}
+
 git_worktree_cd() {
     git_worktree_get_dir "$1" && pushd "$(git_worktree_get_dir "$1")"
 }
