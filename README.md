@@ -33,7 +33,10 @@ pay-per-token providers: `ompp` alone adds paid fallbacks, and
 `ompp gemini` also selects the Gemini roles from `lib/omp/overlays/metered`.
 
 The Codex step links the shared `AGENTS.md` into `$CODEX_HOME` or `~/.codex`.
+It merges `lib/codex/config.yml` into `config.toml` there on every install and
+saves the prior config as `config.toml.bak`. Settings in the fragment take
+precedence, and other values in the live config carry forward.
 The Claude settings fragments select Context7 and Worktrunk for both harnesses.
-Codex installs their native plugins through its CLI and keeps its own
-`config.toml` and plugin cache. Worktrunk requires `wt` on `PATH`. Context7
-uses its bundled MCP server when the host has no Context7 configuration.
+Codex installs their native plugins through its CLI. Worktrunk requires `wt` on
+`PATH`. Context7 uses its bundled MCP server when the host has no Context7
+configuration.

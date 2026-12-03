@@ -133,12 +133,38 @@ install_codex_marketplace_plugins() {
     return "$status"
 }
 
+install_codex_config() {
+    local live="$1" input=/dev/null pending
+
+    if i_dont_have yq; then
+        flog_error "yq is not installed, so Codex settings cannot be merged."
+        return 1
+    fi
+    [ ! -e "$live" ] || input="$live"
+    if ! pending=$(mktemp "${live}.tmp.XXXXXX"); then
+        flog_error "Could not create a temporary file for $live"
+        return 1
+    fi
+
+    if CODEX_CONFIG_FRAGMENT="$DOTFILE_PATH/lib/codex/config.yml" \
+        yq eval -p toml -o toml '. * load(strenv(CODEX_CONFIG_FRAGMENT))' "$input" >"$pending" &&
+        { [ ! -s "$live" ] || cp -p "$live" "${live}.bak"; } &&
+        mv -f "$pending" "$live"; then
+        flog_success "Merged Codex settings into $live"
+    else
+        rm -f "$pending"
+        flog_error "Could not merge Codex settings into $live"
+        return 1
+    fi
+}
+
 install_codex() {
     local codex_home="${CODEX_HOME:-$HOME/.codex}"
     local claude_settings="$DOTFILE_PATH/lib/claude/settings"
     local context7 servers worktrunk status=0
 
     link_agent_path "$DOTFILE_PATH/skel/AGENTS.md" "$codex_home/AGENTS.md" || status=1
+    install_codex_config "$codex_home/config.toml" || status=1
 
     if i_dont_have codex; then
         flog_warn "codex is not installed. Skipping its plugins."

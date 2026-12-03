@@ -1,0 +1,9 @@
+approval_policy: on-request
+approvals_reviewer: auto_review
+# Omit the profile selector so Codex applies sandbox_mode.
+default_permissions: null
+sandbox_mode: workspace-write
+model_reasoning_summary: auto
+hide_agent_reasoning: false
+tui:
+  vim_mode_default: true
