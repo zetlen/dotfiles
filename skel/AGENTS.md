@@ -10,7 +10,11 @@ All files below are located in one folder, `~/.config/agents/`, so the filename 
 
 Every `##` and `###` header in these files starts with a section number. `##` sections are numbered in hundreds. A `###` subsection is numbered in tens between its parent's number and the next `##` section's, such as `### 210` under `## 200`. Do not use `####` or deeper headers in these files. A new section takes an unused number between its neighbours. Never renumber an existing section, because citations depend on its number.
 
-When referencing clauses, here is the format: `<basename>#<number>[.index]`. `<basename>` is the basename of the file in which the clause was found, e.g. `TESTING` for `TESTING.md`. `<number>` is the section number of the header exactly at, or immediately preceding, the referenced line. `.index` (1-indexed) is the item's position if the clause is in an ordered or unordered list. Do not use line numbers in references. Example: `TESTING#300.2` is the second item under `## 300 Determinism` in `TESTING.md`.
+Every bullet starts with a label in square brackets, such as `- [signing]`. A label uses only lowercase ASCII letters, digits, and hyphens, and it is unique within its file. A new bullet gets a new label. Never rename a label or give it to another bullet, because citations depend on it. When a bullet is deleted, its label is not used again in that file.
+
+`AGENTS-TEMPLATE.md` is the exception to both rules: its headers and bullets are copied into other repositories, so they carry no numbers or labels.
+
+When referencing clauses, here is the format: `<basename>#<label>` for a bullet, and `<basename>#<number>` for a whole section or for text outside a bullet. `<basename>` is the basename of the file in which the clause was found, e.g. `TESTING` for `TESTING.md`. Do not use line numbers or list positions in references. Examples: `TESTING#wait-on-events` is the bullet labelled `[wait-on-events]` in `TESTING.md`, and `TESTING#300` is the section `## 300 Determinism`.
 
 When a clause from these files applies to what you are doing or reporting, cite it in the reply with this format. A clause you cannot cite is a clause you have not read.
 
