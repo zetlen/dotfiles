@@ -4,13 +4,13 @@ Rules and guidelines to follow when working on technical projects with me.
 
 This document is split into multiple parts, so each section can be read only when its subject matter becomes relevant during work. Do not read them until that time, but at that time, they become mandatory reading.
 
-All files below are located in one folder, `~/.config/agents/`, so the filename alone is used. They are symlinks into my dotfiles repository; see GIT#70 before running git there.
+All files below are located in one folder, `~/.config/agents/`, so the filename alone is used. They are symlinks into my dotfiles repository; see GIT#700 before running git there.
 
 ## References
 
-Every `##` and `###` header in these files starts with a section number. `##` sections are numbered in tens. A `###` subsection takes a number between its parent's and the next `##` section's, such as `### 21` under `## 20`. A new section takes an unused number between its neighbours. Never renumber an existing section, because citations depend on its number.
+Every `##` and `###` header in these files starts with a section number. `##` sections are numbered in hundreds. A `###` subsection is numbered in tens between its parent's number and the next `##` section's, such as `### 210` under `## 200`. A new section takes an unused number between its neighbours. Never renumber an existing section, because citations depend on its number.
 
-When referencing clauses, here is the format: `<basename>#<number>[.index]`. `<basename>` is the basename of the file in which the clause was found, e.g. `TESTING` for `TESTING.md`. `<number>` is the section number of the header exactly at, or immediately preceding, the referenced line. `.index` (1-indexed) is the item's position if the clause is in an ordered or unordered list. Do not use line numbers in references. Example: `TESTING#30.2` is the second item under `## 30 Determinism` in `TESTING.md`.
+When referencing clauses, here is the format: `<basename>#<number>[.index]`. `<basename>` is the basename of the file in which the clause was found, e.g. `TESTING` for `TESTING.md`. `<number>` is the section number of the header exactly at, or immediately preceding, the referenced line. `.index` (1-indexed) is the item's position if the clause is in an ordered or unordered list. Do not use line numbers in references. Example: `TESTING#300.2` is the second item under `## 300 Determinism` in `TESTING.md`.
 
 When a clause from these files applies to what you are doing or reporting, cite it in the reply with this format. A clause you cannot cite is a clause you have not read.
 

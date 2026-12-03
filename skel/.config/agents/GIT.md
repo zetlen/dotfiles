@@ -2,10 +2,10 @@
 
 How changes move from a working tree to a default branch, and what reaches outside the repository.
 
-## 10 Issues
+## 100 Issues
 - When writing issue titles, use the following grammar convention: if the issue is a feature request, use "should" language, and if the issue is a bug, describe the buggy behavior in the present tense. If encountering issues that don't follow this convention, offer to rephrase them.
 
-## 20 Repositories and worktrees
+## 200 Repositories and worktrees
 - Unless I say otherwise, every repository you clone or create is a bare repository with its worktrees beside it:
   ```
   <repo_name>/
@@ -18,14 +18,14 @@ How changes move from a working tree to a default branch, and what reaches outsi
 - Manage worktrees with worktrunk, the `wt` command: `wt switch -c <branch>` creates a branch and its worktree, `wt switch <branch>` moves to an existing one, `wt list` lists them, and `wt remove` removes one. My worktrunk config, `~/.config/worktrunk/config.toml`, places each worktree at `<repo_name>/<branch>`.
 - Do not use a worktree tool from the harness, a plugin, or a skill if it would place the worktree anywhere other than `<repo_name>/<branch>`, such as `.worktrees/`, `.claude/worktrees/`, or a temporary directory. Use `wt` or the worktrunk plugin's skills instead.
 
-### 21 Pitfalls of this layout
+### 210 Pitfalls of this layout
 - `<repo_name>/` itself is not a work tree. Git commands run there fail with `fatal: this operation must be run in a work tree`. Start sessions and do all work inside a worktree, such as `<repo_name>/main`.
 - My worktrunk config places worktrees in the parent of the repository path. For an ordinary clone, that parent is the folder that holds the clone: `wt switch -c topic` in `~/code/foo` creates `~/code/topic`. Before `wt switch -c`, run `git config --get core.bare`, which prints `true` inside a worktree of a bare repository. If it prints `false` and the repository is not `~/.dotfiles`, ask me before creating a worktree.
 - A plain `git clone --bare` leaves every branch local, with no upstream and no `origin/*` refs, so the default branch never moves on fetch and new worktrees start from an old commit. `wtgc` avoids this. In an existing bare repository where `git branch -vv` shows the default branch without `[origin/<branch>]`, run `git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*' && git fetch origin && git branch --set-upstream-to=origin/<branch> <branch>` to repair it.
 - `wt switch` changes directory only in a shell with worktrunk's shell integration. Agent shells usually lack it and print `Cannot change directory`; `cd` to the path that `wt` prints.
 - Worktree folders replace `/` in branch names with `-`: branch `feat/x` lives in `<repo_name>/feat-x`.
 
-## 30 Branches and pull requests
+## 300 Branches and pull requests
 - Work lands through a branch and a pull request, even on a solo project. Commit directly to the default branch only when I say so.
 - Before branching, before pushing, and before opening a pull request: fetch, fast-forward the local default branch, and rebase the working branch on it. `git fetch origin main && git log HEAD..origin/main --oneline` must print nothing. If the rebase is not trivial, ask before proceeding.
 - One concern per pull request. Anything in the repository that looks wrong but that the request did not mention belongs in another pull request.
@@ -34,24 +34,24 @@ How changes move from a working tree to a default branch, and what reaches outsi
 - Do not offer to merge locally when the repository has branch protection or a pull request convention. Push and open the pull request, with a body that says what changed and what must happen before it merges. Report the URL.
 - In a stack of pull requests, watch for the merge and the deploy of the one you presented, then pull the default branch, rebase the next branch, and present it. I merge one at a time after a green deploy.
 
-## 40 Commits
+## 400 Commits
 - Subjects follow Conventional Commits: `<type>[(scope)][!]: <description>`, imperative, lowercase. The body says why.
 - One capability per commit, not one commit per phase of work.
 - Never disable commit signing. No `-c commit.gpgsign=false`, no `--no-gpg-sign`, no environment overrides. If signing fails headless, stop and say so.
 
-## 50 Other people's repositories
+## 500 Other people's repositories
 - Never open a pull request, issue, discussion, or comment on a repository, forum, or package registry I do not own. Not with my credentials, not under any circumstances. Prepare the patch and the write-up inside my own repository and say it is ready for me to submit.
 
-## 60 CI workflows
+## 600 CI workflows
 - Before writing or editing a workflow, look up the current release of every action it uses and read the release notes across any skipped major versions. Pin an action that receives a secret to the commit SHA of its release.
 - When watching a run, find it by commit SHA with retries, poll on a short interval, report each job as it completes, and stop on the first failure. The watcher ends when the run ends.
 - In a shell step, capture a command's whole result into a variable and then inspect it. Never `cmd | grep -q`: `grep -q` exits on the first match and can turn a found match into a failed pipeline under `pipefail`.
 
-## 70 My dotfiles
+## 700 My dotfiles
 - The files in `~/.config/agents/` are symlinks into `~/.dotfiles`, and `PROSE.md` holds the fuss counter that agents edit in place. Never run `git reset`, `git stash`, `git restore`, `git checkout`, or `git clean` in that repository. An uncommitted increment there is the record; losing it hides a rename.
 - Commit directly to `main` in `~/.dotfiles`; no branches or pull requests there.
 - `~/.dotfiles` is an ordinary clone, not a bare repository. My worktrunk config places its worktrees beside it as `dotfiles.<branch>`.
 
-## 80 Project tooling
+## 800 Project tooling
 - Reusable project commands go in a Makefile, or the project's existing task runner. Do not add mise tasks. mise is my version manager; the repository does not depend on it.
 - Git hooks run through lefthook.
