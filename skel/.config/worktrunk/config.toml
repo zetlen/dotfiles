@@ -1,0 +1,18 @@
+# run `wt config create --help` to see the options 
+
+# everything in bare repos
+worktree-path = "{{ repo_path }}/../{{ branch | sanitize }}"
+
+[commit.generation]
+command = "CLAUDECODE= MAX_THINKING_TOKENS=0 claude -p --no-session-persistence --model=haiku --tools='' --disable-slash-commands --setting-sources='' --system-prompt=''"
+
+[aliases]
+ls = "wt list {{ args }}"
+lsf = "wt list --full {{ args }}"
+prune = "wt step prune"
+sw = "wt switch {{ args }}"
+nb = "wt switch -c {{ args }}"
+
+# except dotfiles
+[projects."*/dotfiles"]
+worktree-path = "{{ repo_path }}/../{{ repo }}.{{ branch | sanitize }}"
