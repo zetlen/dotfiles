@@ -62,6 +62,24 @@ wtgc() {
         wt switch "$(git rev-parse --abbrev-ref origin/HEAD | sed 's|^origin/||')"
 }
 
+# Create a new repository in the same layout as wtgc: a bare repo at <name>/.git
+# and the default branch's worktree at <name>/<branch>.
+wtgi() {
+    if i_dont_have wt; then
+        echo "wtgi: worktrunk (wt) is not installed; see https://github.com/max-sixty/worktrunk" >&2
+        return 1
+    fi
+    local _name="$1"
+    if [[ -z "$_name" || -e "$_name" ]]; then
+        echo "usage: wtgi <new-directory>" >&2
+        return 1
+    fi
+    mkdir "$_name" &&
+        git init --quiet --bare "$_name/.git" &&
+        cd "$_name" &&
+        wt switch -c "$(git symbolic-ref --short HEAD)"
+}
+
 git_worktree_cd() {
     git_worktree_get_dir "$1" && pushd "$(git_worktree_get_dir "$1")"
 }

@@ -14,7 +14,7 @@ How changes move from a working tree to a default branch, and what reaches outsi
     <branch>/   one worktree per other branch
   ```
 - To clone, run `type wtgc` to check that my `wtgc` shell function is loaded, then run `wtgc <url>`, or `wtgc <owner>/<repo>` for GitHub. It clones into `<repo_name>/.git` and creates the default branch's worktree with worktrunk. If `wtgc` is not loaded, clone normally and say so in your reply.
-- To create a repository, run `mkdir <repo_name> && git init --bare -b main <repo_name>/.git`, then run `wt switch -c main` inside `<repo_name>` to create the first worktree.
+- To create a repository, run `wtgi <repo_name>`, my shell function that creates the bare repository and the default branch's worktree. If `wtgi` is not loaded, run `mkdir <repo_name> && git init --bare <repo_name>/.git`, then run `wt switch -c "$(git symbolic-ref --short HEAD)"` inside `<repo_name>` to create the same layout.
 - Manage worktrees with worktrunk, the `wt` command: `wt switch -c <branch>` creates a branch and its worktree, `wt switch <branch>` moves to an existing one, `wt list` lists them, and `wt remove` removes one. My worktrunk config, `~/.config/worktrunk/config.toml`, places each worktree at `<repo_name>/<branch>`.
 - Do not use a worktree tool from the harness, a plugin, or a skill if it would place the worktree anywhere other than `<repo_name>/<branch>`, such as `.worktrees/`, `.claude/worktrees/`, or a temporary directory. Use `wt` or the worktrunk plugin's skills instead.
 
