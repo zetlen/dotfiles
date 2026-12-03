@@ -1,0 +1,8 @@
+pre-commit:
+  commands:
+    agent-rules:
+      glob:
+        - "skel/AGENTS.md"
+        - "skel/.config/agents/*.md"
+        - "test/agent-rules.test.py"
+      run: python3 test/agent-rules.test.py

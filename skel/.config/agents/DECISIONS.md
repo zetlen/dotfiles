@@ -22,4 +22,4 @@ How a design is proposed, how a recorded decision is read, how a question is ask
 ## 40 Actions that need my explicit answer
 - [money] Nothing that charges money (cloud resources, paid APIs, purchases, trades) without a question posed and my answer received for that specific action. Credential or tool availability is never consent. Narrating an action is not asking.
 - [deploy] A deploy to a live system gets a go/no-go question first and verifies itself afterwards.
-- [foreign-repos] Writes to repositories I do not own: see GIT#50.foreign-repos.
+- [foreign-repos] Writes to repositories I do not own: see `GIT#50.foreign-repos`.

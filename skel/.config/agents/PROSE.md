@@ -19,7 +19,7 @@ You may have established jargon inside the project, i.e. terms that are technica
 
 - [jargon-debt] That jargon itself is discouraged, and a technical debt signal: objects, interfaces, or concepts might be oddly organized or incompletely designed.
 - [no-jargon] Do not use this jargon in any text that may be read by an agent or human without context.
-- [persona] Make sure you have established a baseline user persona (see UIUX#20.persona) before deciding on the technical depth of language used. That persona may vary per document and also per section of document, e.g. the "Intro", "Usage", and "Development" sections of a README.
+- [persona] Make sure you have established a baseline user persona (see `UIUX#20.persona`) before deciding on the technical depth of language used. That persona may vary per document and also per section of document, e.g. the "Intro", "Usage", and "Development" sections of a README.
 - [two-audiences] Two audiences. Anything a requester reads (issues, pull requests, comments, forms) must not need a glossary. Operator and agent surfaces (workflow comments, scripts, runbooks) prefer precision, with each term expanded once where it first appears.
 
 ### 20.20 Naming Things

@@ -4,17 +4,19 @@ Rules and guidelines to follow when working on technical projects with me.
 
 This document is split into multiple parts, so each section can be read only when its subject matter becomes relevant during work. Do not read them until that time, but at that time, they become mandatory reading.
 
-All files below are located in one folder, `~/.config/agents/`, so the filename alone is used. They are symlinks into my dotfiles repository; see GIT#70 before running git there.
+All files below are located in one folder, `~/.config/agents/`, so the filename alone is used. They are symlinks into my dotfiles repository; see `GIT#70` before running git there.
 
 ## References
 
 Every `##` and `###` header in these files starts with a section number. `##` sections are numbered in tens, such as `## 20`. A `###` subsection carries its parent's number, a dot, and its own number in tens, such as `### 20.10` under `## 20`. Do not use `####` or deeper headers in these files. A new section takes an unused number between its neighbours. Never renumber an existing section, because citations depend on its number.
 
-Every bullet starts with a label in square brackets, such as `- [signing]`. A label starts with a lowercase ASCII letter, uses only lowercase ASCII letters, digits, and hyphens, and is unique within its section or subsection. A new bullet gets a new label. Never rename a label or give it to another bullet, because citations depend on it. When a bullet is deleted, its label is not used again in that section. Moving a bullet to another section changes its citation.
+Every bullet starts with a label in square brackets, such as `- [signing]`. A label starts with a lowercase ASCII letter, uses only lowercase ASCII letters, digits, and hyphens, and is unique within its section or subsection. A new bullet gets a new label. Never rename a label or give it to another bullet, because citations depend on it. Moving a bullet to another section changes its citation. Do not nest bullets in these files.
 
 `AGENTS-TEMPLATE.md` is the exception to both rules: its headers and bullets are copied into other repositories, so they carry no numbers or labels.
 
-When referencing clauses, here is the format: `<basename>#<number>[.<label>]`. `<number>` is the number of the section or subsection, and `.<label>` names one bullet in it. Without a label, the citation means the whole section or text in it outside a bullet. `<basename>` is the basename of the file in which the clause was found, e.g. `TESTING` for `TESTING.md`. Do not use line numbers or list positions in references. Examples: `TESTING#30` is the section `## 30 Determinism` in `TESTING.md`, `TESTING#30.wait-on-events` is the bullet labelled `[wait-on-events]` in it, and `GIT#20.10.wt-cd` is the bullet labelled `[wt-cd]` in the subsection `### 20.10 Pitfalls of this layout`.
+`test/agent-rules.test.py` in my dotfiles repository checks these rules and every citation in these files. A pre-commit hook runs it.
+
+When referencing clauses, here is the format: `<basename>#<number>[.<label>]`. `<number>` is the number of the section or subsection, and `.<label>` names one bullet in it. Without a label, the citation means the whole section or text in it outside a bullet. `<basename>` is the basename of the file in which the clause was found, e.g. `TESTING` for `TESTING.md`. Write each citation in backticks, so that punctuation after it is not read as part of it. Do not use line numbers or list positions in references. Examples: `TESTING#30` is the section `## 30 Determinism` in `TESTING.md`, `TESTING#30.wait-on-events` is the bullet labelled `[wait-on-events]` in it, and `GIT#20.10.wt-cd` is the bullet labelled `[wt-cd]` in the subsection `### 20.10 Pitfalls of this layout`.
 
 When a clause from these files applies to what you are doing or reporting, cite it in the reply with this format. A clause you cannot cite is a clause you have not read.
 

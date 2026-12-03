@@ -13,13 +13,13 @@ not here.
 
 ## Facts
 
-- Version: `<file and field that holds the version literal>`. Below 1.0.0, no backwards compatibility (CODE#10.before-1-0). Preserved contracts: <none | serialized format X, published URLs under /s/>.
+- Version: `<file and field that holds the version literal>`. Below 1.0.0, no backwards compatibility (`CODE#10.before-1-0`). Preserved contracts: <none | serialized format X, published URLs under /s/>.
 - Forge: <GitHub `owner/repo` with `gh` | Gitea at `<host>` with the `tea` CLI>. <A GitHub remote is a read-only mirror.>
 - Integration: <pull request required, squash-merged | direct push to `main` allowed>. Branch protection: <verified commits | none>.
 - Merge gate: `<command>` must pass <before every commit | before every push>. It runs <what: format, typecheck, lint, tests>.
 - Hooks: <lefthook, installed by `<command>` | none>.
 - Toolchain: <mise pins the runtimes; `<package manager>`; `<task runner>`>.
-- Reaches money or production: <none | `<command>` deploys to `<host>`; `<resource>` is billed>. Each needs a go/no-go question first (DECISIONS#40).
+- Reaches money or production: <none | `<command>` deploys to `<host>`; `<resource>` is billed>. Each needs a go/no-go question first (`DECISIONS#40`).
 - Runs that need a real terminal: <none | `<command>`>.
 - Secrets: <`.env` holds real credentials, never echo it; `.env.example` lists the names>.
 
