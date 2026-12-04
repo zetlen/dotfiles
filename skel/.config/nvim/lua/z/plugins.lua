@@ -19,7 +19,6 @@ vim.pack.add({
 
   -- The IDE layer.
   gh('b0o/schemastore.nvim'),       -- JSON/YAML schemas from SchemaStore.org
-  gh('coder/claudecode.nvim'),      -- Claude Code IDE protocol (z/claudecode.lua)
   gh('folke/which-key.nvim'),       -- keymap popup on <leader> etc. (z/whichkey.lua)
   gh('MagicDuck/grug-far.nvim'),    -- live project search/replace panel (:GrugFar)
 }, {
