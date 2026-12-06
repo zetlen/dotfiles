@@ -198,3 +198,182 @@ install_codex() {
     fi
     return "$status"
 }
+
+install_antigravity_settings() {
+    local agy_dir live frag_dir frag tool input=/dev/null pending
+    local frags=()
+    agy_dir="$(normalize_dir "$HOME" .gemini/antigravity-cli)"
+    live="$(normalize_dir "$agy_dir" settings.json)"
+    frag_dir="$(normalize_dir "$DOTFILE_PATH" lib/antigravity/settings)"
+
+    if i_dont_have jq; then
+        flog_error "jq is not installed, so Antigravity settings cannot be merged."
+        return 1
+    fi
+    if ! mkdir -p "$agy_dir"; then
+        flog_error "Could not create the parent directory for $live."
+        return 1
+    fi
+
+    for frag in "${frag_dir}"/[0-9]*.json; do
+        [ -e "$frag" ] && frags+=("$frag")
+    done
+
+    for frag in "${frag_dir}"/tool.*.json; do
+        [ -e "$frag" ] || continue
+        tool="${frag##*/tool.}"
+        tool="${tool%.json}"
+        if i_have "$tool"; then
+            # shellcheck disable=SC2154
+            flog_success "${__flog_color_green}${tool}${__flog_color_normal} is available, merging $(basename "$frag")"
+            frags+=("$frag")
+        else
+            flog_warn "${tool} not found, skipping $(basename "$frag")"
+        fi
+    done
+
+    if ((${#frags[@]} == 0)); then
+        flog_warn "No Antigravity settings fragments found in ${frag_dir}"
+        return 1
+    fi
+
+    [ ! -s "$live" ] || input="$live"
+    if ! pending=$(mktemp "${live}.tmp.XXXXXX"); then
+        flog_error "Could not create a temporary file for $live."
+        return 1
+    fi
+
+    if jq -ne '
+        reduce inputs as $fragment ({};
+            if ($fragment | type) != "object" then error("Expected a settings object") else . end
+            | (.permissions.ask // []) as $ask
+            | . * $fragment
+            | if $fragment.permissions.ask == null then .
+              elif ($fragment.permissions.ask | type) != "array" or ($ask | type) != "array"
+              then error("Expected an array of approval rules")
+              else .permissions.ask = (
+                  reduce ($ask[], $fragment.permissions.ask[]) as $rule
+                      ([]; if index($rule) == null then . + [$rule] else . end)
+              )
+              end
+        )
+    ' "$input" "${frags[@]}" >"$pending" &&
+        { [ ! -s "$live" ] || cp -p "$live" "${live}.bak"; } &&
+        mv -f "$pending" "$live"; then
+        flog_success "Merged ${#frags[@]} Antigravity fragment(s) into ${live}"
+    else
+        rm -f "$pending"
+        flog_error "Could not merge Antigravity settings into $live."
+        return 1
+    fi
+}
+
+install_antigravity_skills_manifest() {
+    local manifest="$HOME/.gemini/config/skills.json"
+    local skills_dir="$HOME/.agents/skills"
+    local pending
+
+    if i_dont_have jq; then
+        flog_error "jq is not installed, so Antigravity skills.json cannot be updated."
+        return 1
+    fi
+    if ! mkdir -p "${manifest%/*}"; then
+        flog_error "Could not create the parent directory for $manifest."
+        return 1
+    fi
+    if ! pending=$(mktemp "${manifest}.tmp.XXXXXX"); then
+        flog_error "Could not create a temporary file for $manifest."
+        return 1
+    fi
+
+    # Personal discovery manifests do not expand ~, so record the resolved $HOME path.
+    if [ -s "$manifest" ]; then
+        if ! jq -e 'type == "object"' "$manifest" >/dev/null 2>&1; then
+            rm -f "$pending"
+            flog_error "Existing $manifest is not a JSON object."
+            return 1
+        fi
+        if jq --arg skills_dir "$skills_dir" '
+            .entries = (
+                (.entries // [])
+                | if any(.[]; .path == $skills_dir) then . else . + [{"path": $skills_dir}] end
+            )
+        ' "$manifest" >"$pending" && mv -f "$pending" "$manifest"; then
+            flog_success "Updated Antigravity skills manifest at $manifest"
+        else
+            rm -f "$pending"
+            flog_error "Could not update Antigravity skills manifest at $manifest."
+            return 1
+        fi
+    else
+        if jq -n --arg skills_dir "$skills_dir" '{"entries": [{"path": $skills_dir}]}' >"$pending" &&
+            mv -f "$pending" "$manifest"; then
+            flog_success "Created Antigravity skills manifest at $manifest"
+        else
+            rm -f "$pending"
+            flog_error "Could not create Antigravity skills manifest at $manifest."
+            return 1
+        fi
+    fi
+}
+
+install_antigravity_plugins() {
+    local claude_settings="$DOTFILE_PATH/lib/claude/settings"
+    local mcp_config="$HOME/.gemini/config/mcp_config.json"
+    local claude_plugins="$HOME/.claude/plugins"
+    local installed context7 status=0
+
+    if i_dont_have agy; then
+        flog_error "Install and sign in to agy before setting up its plugins."
+        return 1
+    fi
+    if i_dont_have jq; then
+        flog_error "jq is not installed, so Antigravity plugins cannot be inspected."
+        return 1
+    fi
+
+    if ! installed=$(agy plugin list --json </dev/null) ||
+        ! jq -e 'type == "array"' <<<"$installed" >/dev/null; then
+        flog_error "Could not read installed Antigravity plugins."
+        return 1
+    fi
+
+    if ! context7=$(jq -r '.enabledPlugins["context7@claude-plugins-official"] == true' "$claude_settings/30-plugins.json"); then
+        flog_error "Could not read the shared Context7 selection."
+        status=1
+    elif [ "$context7" = true ]; then
+        if jq -e 'any(.[]; .name == "context7")' <<<"$installed" >/dev/null; then
+            flog_log "Context7 plugin is already installed in Antigravity"
+        elif [ -r "$mcp_config" ] &&
+            jq -e '(.mcpServers | type == "object") and (.mcpServers | has("context7"))' "$mcp_config" >/dev/null 2>&1; then
+            flog_log "Context7 MCP server is already configured in Antigravity"
+        elif agy plugin install context7@antigravity-plugins-partners </dev/null; then
+            flog_success "Installed Antigravity plugin context7@antigravity-plugins-partners"
+        else
+            flog_error "Could not install Context7. Marketplace installs require an active agy sign-in."
+            status=1
+        fi
+    fi
+
+    if [ -f "$claude_plugins/installed_plugins.json" ] ||
+        { [ -d "$claude_plugins" ] && [ -n "$(ls -A "$claude_plugins" 2>/dev/null)" ]; }; then
+        # Omit --force so an existing native plugin such as context7 stays intact.
+        if agy plugin import claude </dev/null; then
+            flog_success "Imported Claude Code plugins into Antigravity"
+        else
+            flog_error "Could not import Claude Code plugins into Antigravity"
+            status=1
+        fi
+    else
+        flog_log "No Claude Code plugins found under $claude_plugins; skipping import."
+    fi
+
+    return "$status"
+}
+
+install_antigravity() {
+    local status=0
+    install_antigravity_settings || status=1
+    install_antigravity_skills_manifest || status=1
+    return "$status"
+}

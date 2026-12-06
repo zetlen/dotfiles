@@ -6,7 +6,7 @@ git clone https://github.com/zetlen/dotfiles.git .dotfiles && \
 
 ### Optional tools
 
-The optional tools step offers Neovim, Claude Code, Codex, oh-my-pi, and herdr
+The optional tools step offers Neovim, Claude Code, Codex, oh-my-pi, Antigravity, and herdr
 individually. Mise records accepted installs in its global config. The herdr
 plugin step installs the plugins in `lib/herdr/plugins` only where herdr is
 installed. The Neovim option links the editor toolchain config, which includes
@@ -40,3 +40,15 @@ The Claude settings fragments select Context7 and Worktrunk for both harnesses.
 Codex installs their native plugins through its CLI. Worktrunk requires `wt` on
 `PATH`. Context7 uses its bundled MCP server when the host has no Context7
 configuration.
+
+The Antigravity step links the shared `AGENTS.md` into `~/.gemini/AGENTS.md`,
+registers `~/.agents/skills` in `~/.gemini/config/skills.json`, and merges
+`lib/antigravity/settings/*.json` into `~/.gemini/antigravity-cli/settings.json`
+on every install. It backs up existing settings as `settings.json.bak` and
+adds the shared approval rules without removing local rules. The statusline
+script lives at `~/.gemini/antigravity-cli/statusline.sh`.
+
+Start `agy` to sign in before setting up plugins. Then run
+`~/.dotfiles/install_dotfiles.sh --antigravity-plugins` to install the native
+Context7 plugin if selected in `lib/claude/settings/30-plugins.json` and import
+enabled user-scope Claude Code plugins with `agy plugin import claude`.

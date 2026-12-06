@@ -1,0 +1,10 @@
+{
+  "agentMode": "auto",
+  "enableTerminalSandbox": true,
+  "permissions": {
+    "ask": [
+      "command(aws)",
+      "mcp(aws-mcp/*)"
+    ]
+  }
+}
