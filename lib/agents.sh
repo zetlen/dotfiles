@@ -372,8 +372,22 @@ install_antigravity_plugins() {
 }
 
 install_antigravity() {
-    local status=0
-    install_antigravity_settings || status=1
+    local status=0 script="$HOME/.gemini/antigravity-cli/statusline.sh"
+    local rules="$HOME/.gemini/AGENTS.md"
+    if ! link_agent_path "$DOTFILE_PATH/skel/AGENTS.md" "$rules"; then
+        status=1
+    elif [ ! -f "$rules" ] || [ ! -r "$rules" ]; then
+        flog_error "Cannot load Antigravity instructions: $rules is not a readable file."
+        status=1
+    fi
+    if ! link_agent_path "$DOTFILE_PATH/skel/.gemini/antigravity-cli/statusline.sh" "$script"; then
+        status=1
+    elif [ ! -f "$script" ] || [ ! -x "$script" ]; then
+        flog_error "Cannot configure Antigravity: $script is not an executable file."
+        status=1
+    else
+        install_antigravity_settings || status=1
+    fi
     install_antigravity_skills_manifest || status=1
     return "$status"
 }

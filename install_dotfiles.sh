@@ -6,10 +6,16 @@
 . "$HOME/.dotfiles/lib/installing.sh"
 . "$HOME/.dotfiles/lib/agents.sh"
 
-if [[ "$1" == "--antigravity-plugins" ]]; then
-    install_antigravity_plugins
-    exit $?
-fi
+case "$1" in
+    --antigravity)
+        install_antigravity
+        exit $?
+        ;;
+    --antigravity-plugins)
+        install_antigravity_plugins
+        exit $?
+        ;;
+esac
 
 if [ ! -d "$OSPATH" ]; then
     die_bc "Unknown OS '${OSNAME}'. Gotta install everything manually."
@@ -183,7 +189,9 @@ run_dotfile_steps() {
             curl -fLo ~/.vim/autoload/plug.vim --create-dirs "$TO_DOWNLOAD"
         fi
         flog_success "Vim and vim-plug are installed."
-        flog_confirm "Launch vim and update plugins?" && mise x -- vim +PlugUpgrade +PlugUpdate +qall
+        if flog_confirm "Launch vim and update plugins?"; then
+            mise x -- vim +PlugUpgrade +PlugUpdate +qall
+        fi
     }
 
     __zdi_step_85__installing_optional_tools() {
@@ -340,7 +348,7 @@ run_dotfile_steps() {
     local __zdi_installers=($(IFS=$'\n' declare -fF | grep -Eo '\b__zdi_step_.+__.*$'))
 
     local installer
-    local label
+    local label status=0
     local total_steps="${#__zdi_installers[@]}"
     for ((i = 0; i < $total_steps; i++)); do
         installer="${__zdi_installers[$i]}"
@@ -348,11 +356,15 @@ run_dotfile_steps() {
         flog_log "${__flog_color_standout}${label//_/ }${__flog_color_normal} ($((i + 1)) of $total_steps)"
         if flog_confirm "proceed?"; then
             flog_indent 2
-            "$installer"
+            if ! "$installer"; then
+                flog_error "Step failed: ${label//_/ }"
+                status=1
+            fi
             flog_indent -2
             echo ''
         fi
     done
+    [ "$status" -eq 0 ] || return "$status"
 
     flog_confirm "run new zsh shell to initialize new plugins" &&
         exec zsh -l ||

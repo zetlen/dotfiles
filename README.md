@@ -41,12 +41,14 @@ Codex installs their native plugins through its CLI. Worktrunk requires `wt` on
 `PATH`. Context7 uses its bundled MCP server when the host has no Context7
 configuration.
 
-The Antigravity step links the shared `AGENTS.md` into `~/.gemini/AGENTS.md`,
-registers `~/.agents/skills` in `~/.gemini/config/skills.json`, and merges
-`lib/antigravity/settings/*.json` into `~/.gemini/antigravity-cli/settings.json`
-on every install. It backs up existing settings as `settings.json.bak` and
-adds the shared approval rules without removing local rules. The statusline
-script lives at `~/.gemini/antigravity-cli/statusline.sh`.
+The Antigravity step links the shared instructions and statusline into
+`~/.gemini/`. It registers `~/.agents/skills` in `~/.gemini/config/skills.json`
+and merges `lib/antigravity/settings/*.json` into
+`~/.gemini/antigravity-cli/settings.json`. It backs up existing settings as
+`settings.json.bak` and preserves local approval rules.
+
+Run `~/.dotfiles/install_dotfiles.sh --antigravity` to apply just this setup
+without running the other dotfiles steps or installing plugins.
 
 Start `agy` to sign in before setting up plugins. Then run
 `~/.dotfiles/install_dotfiles.sh --antigravity-plugins` to install the native

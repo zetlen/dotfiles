@@ -37,6 +37,8 @@ DOTFILE_PATH="$repo"
 export DOTFILE_PATH
 # shellcheck source=../lib/common.sh
 . "$repo/lib/common.sh"
+# shellcheck source=../lib/installing.sh
+. "$repo/lib/installing.sh"
 # shellcheck source=../lib/agents.sh
 . "$repo/lib/agents.sh"
 
@@ -90,10 +92,16 @@ test_settings_fresh_host() {
     local home="$work/home-settings-fresh"
     local live="$home/.gemini/antigravity-cli/settings.json"
     mkdir -p "$home"
-    local stub="$work/stub-signed-out" log="$work/agy-signed-out.log"
+    local stub="$work/stub-signed-out" log="$work/agy-signed-out.log" setup
     make_agy_stub "$stub" "$log" '[]' 1
-    if ! HOME="$home" PATH="$stub:$PATH" install_antigravity >/dev/null 2>&1 || [ -e "$log" ]; then
-        fail_case "configuration succeeds without contacting agy" "setup failed or ran agy before sign-in"
+    if ! setup="$(cd "$home" && ln -s "$repo" .dotfiles &&
+        HOME="$home" PATH="$stub:$PATH" __DOTFILES_PROFILE_LOADED=1 \
+        "$repo/install_dotfiles.sh" --antigravity 2>&1)" || [ -e "$log" ]; then
+        fail_case "configuration succeeds without contacting agy" "$setup"
+        return
+    fi
+    if ! cmp -s "$repo/skel/AGENTS.md" "$home/.gemini/AGENTS.md"; then
+        fail_case "fresh setup installs readable shared instructions" "$setup"
         return
     fi
     local got expected
@@ -109,7 +117,29 @@ test_settings_fresh_host() {
         fail_case "settings merge sets 0600 permissions" "got mode $mode"
         return
     fi
-    pass "settings merge seeds a fresh host with 0600 permissions"
+    local command rendered
+    command="$(jq -r '.statusLine.command' "$live")"
+    if ! rendered="$(HOME="$home" sh -c "$command" <<<'{"model":{"display_name":"Test model"}}')" ||
+        [ "$(printf '%s' "$rendered" | strip_ansi)" != "Test model" ]; then
+        fail_case "fresh setup runs the configured statusline" "got: $rendered"
+        return
+    fi
+    pass "fresh setup installs shared instructions and a working statusline"
+}
+
+test_settings_reject_unusable_statusline() {
+    local home="$work/home-unusable-statusline" setup
+    local live="$home/.gemini/antigravity-cli/settings.json"
+    mkdir -p "${live%/*}"
+    printf '%s\n' '{}' >"$live"
+    touch "${live%/*}/statusline.sh"
+    if setup="$(HOME="$home" install_antigravity 2>&1)" ||
+        [[ "$setup" != *'statusline.sh is not an executable file'* ]] ||
+        [ "$(<"$live")" != '{}' ]; then
+        fail_case "setup cannot enable a non-executable statusline" "$setup"
+    else
+        pass "setup cannot enable a non-executable statusline"
+    fi
 }
 
 test_settings_preserves_unmanaged_and_backs_up() {
@@ -298,6 +328,7 @@ test_plugins_skip_existing_and_import_claude
 test_plugins_skip_when_mcp_configured
 
 test_settings_fresh_host
+test_settings_reject_unusable_statusline
 test_settings_preserves_unmanaged_and_backs_up
 
 # ─── Statusline script ───────────────────────────────────────────────────────
