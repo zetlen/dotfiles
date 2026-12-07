@@ -157,3 +157,5 @@ compaction:
   experimentalContextManagement: true
 edit:
   mode: hashline
+prewalk:
+  auto: suggest
