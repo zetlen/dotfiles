@@ -106,10 +106,6 @@ in_repo() {
     i_have git && git rev-parse HEAD &>/dev/null
 }
 
-herd() {
-    herdr --remote "$1" --remote-keybindings server
-}
-
 glmd() {
     glow -w $(tput cols) $@
 }
