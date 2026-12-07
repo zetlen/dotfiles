@@ -158,4 +158,4 @@ compaction:
 edit:
   mode: hashline
 prewalk:
-  auto: suggest
+  auto: on
