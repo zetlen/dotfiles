@@ -10,9 +10,11 @@ __dotfiles_setup_path() {
         *) return 0 ;;
         esac
         _dotfiles_t=":${PATH}:"
-        _dotfiles_after="${_dotfiles_t#*:$1:}"
-        _dotfiles_before="${_dotfiles_t%"$_dotfiles_after"}"
-        _dotfiles_before="${_dotfiles_before%:$1:}"
+        # Patterns here must not start with `*`: zsh matches `${var#*x}` in
+        # time quadratic in the match offset. On a mise-activated PATH of ~6KB
+        # that costs ~75ms per call, and this runs in every zsh via .zshenv.
+        _dotfiles_before="${_dotfiles_t%%:"$1":*}"
+        _dotfiles_after="${_dotfiles_t#"$_dotfiles_before:$1:"}"
         _dotfiles_t="${_dotfiles_before}:${_dotfiles_after}"
         _dotfiles_t="${_dotfiles_t#:}"
         PATH="${_dotfiles_t%:}"
