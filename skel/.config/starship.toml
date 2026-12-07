@@ -139,11 +139,16 @@ symbol = " "
 symbol = " "
 
 [custom.git_remote_indicator]
-when = "git rev-parse --abbrev-ref @{u}"
+# Shows the remote the current branch tracks. git_branch cannot: with
+# always_show_remote = false it blanks $remote_name whenever the remote branch
+# name matches the local one. Empty output (no upstream, detached HEAD) hides
+# the segment through the ( ) group in format.
+when = true
 require_repo = true
-command = "git remote show -n"
-symbol = " "
+shell = ["sh"]
+command = 'git for-each-ref --format="%(upstream:remotename)" "$(git symbolic-ref -q HEAD)"'
 style = "darkred"
+format = '([ $output]($style) )'
 
 [c]
 symbol = " "
