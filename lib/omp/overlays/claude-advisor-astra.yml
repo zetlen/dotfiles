@@ -9,3 +9,5 @@ modelRoles:
   tiny: anthropic/claude-haiku-5-5
   advisor: openai-codex/gpt-6.2-astra:high
   slow: null
+advisor:
+  enabled: true

@@ -9,3 +9,5 @@ modelRoles:
   tiny: anthropic/claude-haiku-5-5
   advisor: opencode-go/gemini-4-argon:high
   slow: null
+advisor:
+  enabled: true
