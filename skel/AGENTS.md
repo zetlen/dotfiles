@@ -45,7 +45,7 @@ Read before cloning or creating a repository, creating a worktree, branching, co
 Read before proposing a design, acting on a recorded decision, asking me a question, spending money, deploying, or choosing infrastructure.
 
 ### [Operating](SESSION.md)
-Read before running a long command, starting a background process, dispatching or coaching other agents, or verifying a feature for handover.
+Read before running a long command, starting a background process, dispatching, coaching, or messaging other agents, or verifying a feature for handover.
 
 ## Templates
 
