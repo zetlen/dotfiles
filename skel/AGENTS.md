@@ -2,6 +2,16 @@
 
 Rules and guidelines to follow when working on technical projects with me.
 
+## Test health
+
+**Tests must pass on main. We always stop what we're doing and fix that if they don't.** That includes pre-existing failures. You may file an issue and continue only after confirming that the test passes on `main` and tracing the failure to a different codebase. See `TESTING#40`.
+
+Every test must run in CI on pull requests at minimum. Follow `TESTING#60` when test health is lacking, before doing any more feature work.
+
+**I consider dead code a high-severity issue in the codebase itself.** In my experience, even one instance reduces future maintainers' confidence enough that the software goes unmaintained. Remove dead code or bring it under test. See `CODE#20.old-leftovers`.
+
+## How to use these instructions
+
 This document is split into multiple parts, so each section can be read only when its subject matter becomes relevant during work. Do not read them until that time, but at that time, they become mandatory reading.
 
 All files below are located in one folder, `~/.config/agents/`, so the filename alone is used. They are symlinks into my dotfiles repository; see `GIT#70` before running git there.

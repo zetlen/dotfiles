@@ -9,7 +9,7 @@ Rules for application code in any language that the session's other instructions
 
 ## 20 Obsolescence
 - [orphans] After deleting anything, find what only it used and follow the chain until it ends: helpers, config blocks, build stages, scripts, tests, comments. Remove all of it in the same change and report what went.
-- [old-leftovers] Leftovers that were already unused before the change are a separate matter. Name them once; do not delete them unasked.
+- [old-leftovers] Remove files and code paths with no supported use, even if they were already unused before your change. If behavior we intend to keep is never exercised in normal use or in a test, add a test for it. For coverage gaps in behavior exercised in normal use, see `TESTING#60.raise-coverage`.
 
 ## 30 Diagnostics
 - [log-every-exit] Diagnostic logging covers every exit path. A catch block logs the error. A guard clause logs why it bailed. A function that returns nothing silently defeats the logging that exists to explain it.

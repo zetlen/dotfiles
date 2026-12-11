@@ -28,13 +28,23 @@ A test passes or fails by the code alone. Its result does not depend on how fast
 
 ## 40 Failures
 
-When a test fails, stop. Do not retry, skip, or move on.
+When a test fails, stop other work. Rerun the test only to diagnose the failure or verify a fix. Never skip a failing test.
 
-- [base-branch] Establish whether the failure comes from your change or is pre-existing by running the test on the base branch.
+- [base-branch] Run the failing test on the base branch to establish where it fails. If the base branch is different from `main`, check `main` too.
 - [find-cause] Find the cause: a race, a timing assumption, shared state, nondeterministic input.
-- [fix-or-issue] Fix it when feasible. When the cause is too far afield for the current change, open an issue with the analysis before continuing. A failure is never dismissed as flaky without one of those two outcomes.
+- [fix-or-issue] Fix the failure before continuing. You may file an issue with the analysis and continue only if you confirm that the test passes on `main` and trace the failure to a different codebase. Follow `GIT#50.foreign-repos` when filing.
 - [whole-class] Fix the whole class in one pass. One flaky test means the suite has that class of problem. Sweep for every instance before closing the change.
-- [no-rerun] Never re-run a failed CI job to get past a flake without also tracking down the cause.
+- [no-rerun] Track down the cause of a suspected CI flake even if a diagnostic rerun passes.
 
 ## 50 Style
 - [test-names] Tests are for humans. Suite and test names must be descriptive and free of jargon internal to the project. When that makes test names unreasonably long, put the shared context in the name of the parent describe block so the test names under it can stay short.
+
+## 60 Test health
+
+When you find gaps in test health, do this work in order. Fix failures on `main` first under `TESTING#40`.
+
+- [run-in-ci] A test that no stage runs is dead code. Remove obsolete tests and make every remaining test run in CI on pull requests at minimum.
+- [fix-bad-tests] Fix bad tests while the findings are fresh. Start with tests that cannot fail, restate the implementation, or depend on live data.
+- [raise-coverage] Meet the project's coverage target if it has one. Cover the untested behaviors whose failure could cause data loss, bypass a guard, or break a supported workflow. Report any remaining gaps and why they can wait. Never add more complexity to mocks than to the tests they support. See `TESTING#20.mock-growth`.
+- [check-ci-speed] Check CI for avoidable slowness and fix what you find.
+- [resume-features] Resume feature work only after the preceding steps are done.
