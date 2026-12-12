@@ -73,7 +73,7 @@ wtgc() {
         wt switch "$_default"
 }
 
-# Write AGENTS.md, and a CLAUDE.md that imports it, into the current folder,
+# Write AGENTS.md, and CLAUDE.md as a symlink to it, into the current folder,
 # the top of a bare-repo layout. Agents started here find no project
 # instructions, because those are tracked inside each worktree. An existing
 # file of either name is left alone. $1 is the default branch.
@@ -94,7 +94,7 @@ EOF
     if [[ -e CLAUDE.md || -L CLAUDE.md ]]; then
         echo "wt_bare_pointer: $PWD/CLAUDE.md exists; left unchanged" >&2
     else
-        print '@AGENTS.md' >CLAUDE.md
+        ln -s AGENTS.md CLAUDE.md
     fi
 }
 
