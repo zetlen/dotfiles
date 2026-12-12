@@ -6,3 +6,9 @@ pre-commit:
         - "skel/.config/agents/*.md"
         - "test/agent-rules.test.py"
       run: python3 test/agent-rules.test.py
+    wt-bare-pointer:
+      glob:
+        - "lib/common/40-helpers-git.zsh"
+        - "lib/common/10-aliases.sh"
+        - "test/wt-bare-pointer.test.zsh"
+      run: zsh test/wt-bare-pointer.test.zsh

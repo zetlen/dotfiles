@@ -69,7 +69,33 @@ wtgc() {
         [[ "$_branch" == "$_default" ]] || git branch --quiet -D "$_branch"
     done
     git branch --quiet --set-upstream-to="origin/$_default" "$_default" &&
+        wt_bare_pointer "$_default" &&
         wt switch "$_default"
+}
+
+# Write AGENTS.md, and CLAUDE.md as a symlink to it, into the current folder,
+# the top of a bare-repo layout. Agents started here find no project
+# instructions, because those are tracked inside each worktree. An existing
+# file of either name is left alone. $1 is the default branch.
+wt_bare_pointer() {
+    local _default="$1"
+    if [[ -e AGENTS.md || -L AGENTS.md ]]; then
+        echo "wt_bare_pointer: $PWD/AGENTS.md exists; left unchanged" >&2
+    else
+        cat >AGENTS.md <<EOF || return 1
+# Bare repository layout
+
+This folder is not a working tree. It holds \`.git/\` (a bare repository) and one folder per worktree. \`$_default/\` is the default branch.
+
+- If your working directory is this folder (not one of the worktree folders under it), read \`$_default/AGENTS.md\` before starting work. Paths in that file are relative to \`$_default/\`.
+- Make changes in a worktree. To create one, run \`wt switch -c <branch>\`. Do not edit \`$_default/\` directly.
+EOF
+    fi
+    if [[ -e CLAUDE.md || -L CLAUDE.md ]]; then
+        echo "wt_bare_pointer: $PWD/CLAUDE.md exists; left unchanged" >&2
+    else
+        ln -s AGENTS.md CLAUDE.md
+    fi
 }
 
 # Create a new repository in the same layout as wtgc: a bare repo at <name>/.git
@@ -87,6 +113,7 @@ wtgi() {
     mkdir "$_name" &&
         git init --quiet --bare "$_name/.git" &&
         cd "$_name" &&
+        wt_bare_pointer "$(git symbolic-ref --short HEAD)" &&
         wt switch -c "$(git symbolic-ref --short HEAD)"
 }
 
