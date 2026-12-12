@@ -1,6 +1,7 @@
 #!/usr/bin/env zsh
-# wtgi and wtgc leave AGENTS.md and a CLAUDE.md symlink at the top of the
-# bare-repo layout, naming the default branch, and never overwrite either file.
+# wtgi and wtgc leave AGENTS.md, naming the default branch, and a CLAUDE.md
+# that imports it at the top of the bare-repo layout. Neither file is ever
+# overwritten.
 # Runs in a scratch HOME so the user's worktrunk and git config stay out.
 
 if ! command -v wt >/dev/null; then
@@ -33,15 +34,15 @@ git -C origin/proj commit --quiet --allow-empty -m init
 (wtgi new >/dev/null 2>&1)
 check "wtgi names its default branch in AGENTS.md" \
     "grep -q '\`trunk/AGENTS.md\`' new/AGENTS.md"
-check "wtgi links CLAUDE.md to AGENTS.md" '[[ $(readlink new/CLAUDE.md) == AGENTS.md ]]'
+check "wtgi points CLAUDE.md at AGENTS.md" '[[ $(<new/CLAUDE.md) == @AGENTS.md ]]'
 
 (wtgc $scratch/origin/proj >/dev/null 2>&1)
 check "wtgc names the remote's default branch in AGENTS.md" "grep -q '\`trunk/AGENTS.md\`' proj/AGENTS.md"
-check "wtgc links CLAUDE.md to AGENTS.md" '[[ $(readlink proj/CLAUDE.md) == AGENTS.md ]]'
+check "wtgc points CLAUDE.md at AGENTS.md" '[[ $(<proj/CLAUDE.md) == @AGENTS.md ]]'
 
 mkdir kept && print own >kept/AGENTS.md && print mine >kept/CLAUDE.md
 (cd kept && wt_bare_pointer main 2>/dev/null)
 check "existing AGENTS.md and CLAUDE.md are left unchanged" \
-    '[[ $(<kept/AGENTS.md) == own && $(<kept/CLAUDE.md) == mine && ! -L kept/CLAUDE.md ]]'
+    '[[ $(<kept/AGENTS.md) == own && $(<kept/CLAUDE.md) == mine ]]'
 
 exit $fail
