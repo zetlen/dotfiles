@@ -1,4 +1,5 @@
 pre-commit:
+  parallel: true
   commands:
     agent-rules:
       glob:
@@ -12,3 +13,12 @@ pre-commit:
         - "lib/common/10-aliases.sh"
         - "test/wt-bare-pointer.test.zsh"
       run: zsh test/wt-bare-pointer.test.zsh
+    # These read files across lib/, os/ and skel/, so they run on every commit.
+    antigravity:
+      run: bash test/antigravity.test.sh
+    claude-settings:
+      run: bash test/claude-settings.test.sh
+    cached-shell-init:
+      run: zsh test/cached-shell-init.test.zsh
+    zshrc-init:
+      run: zsh test/zshrc-init.test.zsh
