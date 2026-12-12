@@ -10,7 +10,7 @@ command = "CLAUDECODE= MAX_THINKING_TOKENS=0 claude -p --no-session-persistence 
 [aliases]
 ls = "wt list {{ args }}"
 lsf = "wt list --full {{ args }}"
-prune = "wt step prune"
+prune = "wt step prune --min-age 0"
 sw = "wt switch {{ args }}"
 nb = "wt switch -c {{ args }}"
 
