@@ -142,14 +142,13 @@ symbol = " "
 symbol = " "
 
 [custom.git_bare]
-# One cheap rev-parse; "false" output hides the segment through the ( ) group
-# in format, matching [git_branch]'s style so the segment swaps in place.
 when = true
 require_repo = true
 shell = ["sh"]
 command = 'git rev-parse --is-bare-repository 2>/dev/null | grep -q true && echo bare'
-style = "bold green"
-format = '[ $output]($style)'
+style = "bold gray"
+symbol = ""
+format = "[( $output )]($style)"
 
 [custom.git_remote_indicator]
 # Shows the remote the current branch tracks. git_branch cannot: with
