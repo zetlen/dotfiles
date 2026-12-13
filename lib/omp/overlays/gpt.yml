@@ -5,6 +5,6 @@ modelRoles:
   default: openai-codex/gpt-6.2-sol
   task: openai-codex/gpt-6.1-terra
   smol: openai-codex/gpt-6-luna:auto
-  slow: openai-codex/gpt-6.2-astra:high
+  slow: openai-codex/gpt-6.3-astra:high
   tiny: null
   advisor: null

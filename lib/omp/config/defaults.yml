@@ -1,9 +1,9 @@
 modelRoles:
   default: anthropic/claude-opus-5-5
   smol: opencode-go/deepseek-v4.1-flash
-  slow: openai-codex/gpt-6.2-astra:high
+  slow: openai-codex/gpt-6.3-astra:high
   tiny: opencode-go/qwen3.8-flash
   task: opencode-go/kimi-k3.1-pro
-  advisor: openai-codex/gpt-6.2-sol
+  advisor: openai-codex/claude-fable-5-2
   judge: opencode-go/jev-1.14
   image: openai-codex/gpt-image-2

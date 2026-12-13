@@ -1,0 +1,15 @@
+# Run one model at a time. We expect this model to be changed at will.
+modelRoles:
+  default: opencode-go/glm-5.3-flash
+  task: "@default"
+  smol: "@default"
+  slow: "@default"
+  tiny: "@default"
+  advisor: "@default"
+advisor:
+  enabled: false
+retry:
+  usageAwareFallback: false
+prewalk:
+  enabled: false
+  auto: off

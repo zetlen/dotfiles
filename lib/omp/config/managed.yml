@@ -113,10 +113,10 @@ retry:
       - opencode-go/kimi-k3.1-pro
       - opencode-go/gemini-4-argon
       - anthropic/claude-fable-5-2
-      - openai-codex/gpt-6.2-astra
+      - openai-codex/gpt-6.3-astra
       - anthropic/claude-opus-5-5
       - openai-codex/gpt-6.2-sol
-    openai-codex/gpt-6.2-astra: *heavy
+    openai-codex/gpt-6.3-astra: *heavy
     anthropic/claude-sonnet-5-5: &mid
       - opencode-go/kimi-k3.1-pro
       - opencode-go/gemini-4-argon
