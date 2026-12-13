@@ -5,6 +5,7 @@ $os\
 $username\
 $hostname\
 $git_branch\
+${custom.git_bare}\
 ${custom.git_remote_indicator}\
 $git_commit\
 $git_state\
@@ -273,7 +274,7 @@ gray = '#738888'
 # left of everything below. Its colour escapes are copies of [palettes.z] above
 # -- change a colour there and it needs the same edit.
 [profiles]
-claude-code = "$directory($git_branch${custom.git_remote_indicator}$git_status)| $claude_model$claude_context$claude_cost"
+claude-code = "$directory($git_branch${custom.git_bare}${custom.git_remote_indicator}$git_status)| $claude_model$claude_context$claude_cost"
 
 [claude_model]
 symbol = '  '
