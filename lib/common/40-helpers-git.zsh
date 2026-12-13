@@ -76,12 +76,11 @@ wtgc() {
 # Write AGENTS.md and .claude/settings.json into the current folder, the top
 # of a bare-repo layout. Agents started here find no project instructions,
 # because those are tracked inside each worktree. AGENTS.md points other
-# harnesses at the default branch's rules. Claude gets a SessionStart hook
-# that prints those rules instead, because a CLAUDE.md here would also load
-# in every worktree session below it, and project settings do not. Claude
-# Code cuts hook output past 10,000 characters to a preview, so a longer
-# AGENTS.md gets a pointer instead. An existing file is left alone. $1 is the
-# default branch.
+# harnesses at the default branch's rules. Claude gets a SessionStart hook,
+# ~/.claude/hooks/bare-rules.sh, that prints those rules instead, because a
+# CLAUDE.md here would also load in every worktree session below it, and
+# project settings do not. An existing file is left alone. $1 is the default
+# branch.
 wt_bare_pointer() {
     local _default="$1"
     if [[ -e AGENTS.md || -L AGENTS.md ]]; then
@@ -99,7 +98,7 @@ EOF
     if [[ -e .claude/settings.json || -L .claude/settings.json ]]; then
         echo "wt_bare_pointer: $PWD/.claude/settings.json exists; left unchanged" >&2
     else
-        mkdir -p .claude && cat >.claude/settings.json <<EOF
+        mkdir -p .claude && cat >.claude/settings.json <<'EOF'
 {
   "hooks": {
     "SessionStart": [
@@ -108,7 +107,7 @@ EOF
         "hooks": [
           {
             "type": "command",
-            "command": "f=\"\$CLAUDE_PROJECT_DIR/$_default/AGENTS.md\"; echo 'This folder holds a bare repository and one folder per worktree. Make changes in a worktree, created with wt switch -c <branch>.'; if [ ! -f \"\$f\" ]; then echo 'The default branch, $_default/, has no AGENTS.md.'; elif [ \$(wc -c <\"\$f\") -gt 9500 ]; then echo 'Read $_default/AGENTS.md, the rules of the default branch, before starting work. Paths in it are relative to $_default/.'; else echo 'These are the rules from $_default/AGENTS.md, the default branch; their paths are relative to $_default/.'; echo; cat \"\$f\"; fi"
+            "command": "sh \"$HOME/.claude/hooks/bare-rules.sh\""
           }
         ]
       }

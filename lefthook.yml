@@ -12,6 +12,7 @@ pre-commit:
         - "lib/common/40-helpers-git.zsh"
         - "lib/common/10-aliases.sh"
         - "test/wt-bare-pointer.test.zsh"
+        - "skel/.claude/hooks/bare-rules.sh"
       run: zsh test/wt-bare-pointer.test.zsh
     # These read files across lib/, os/ and skel/, so they run on every commit.
     antigravity:
