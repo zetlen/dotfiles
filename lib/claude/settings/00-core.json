@@ -4,6 +4,7 @@
     "commit": "",
     "pr": ""
   },
+  "promptSuggestionEnabled": false,
   "skipDangerousModePermissionPrompt": true,
   "skipWorkflowUsageWarning": true,
   "remoteControlAtStartup": true

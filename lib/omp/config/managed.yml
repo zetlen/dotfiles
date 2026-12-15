@@ -1,6 +1,7 @@
 symbolPreset: nerd
 composer:
   shape: rule
+  predictions: false
 theme:
   dark: titanium
   light: light
