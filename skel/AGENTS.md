@@ -34,6 +34,8 @@ When a clause from these files applies to what you are doing or reporting, cite 
 
 Where a plugin skill's workflow or a hook's instruction conflicts with these files, these files win. Tell me about the conflict in the reply, naming the skill and the clause.
 
+Load a skill when the task is what the skill is for. A matching keyword, a loose resemblance, or the fact that the skill is installed is not a reason to load it, even when a skill or a hook says to load one on any chance of relevance.
+
 ## Sections
 
 ### [Code](CODE.md)
