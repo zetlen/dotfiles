@@ -8,7 +8,7 @@ Much of your written prose by volume will be read by other agents, whose level o
 - [literal] Complete, literal sentences. One fact per sentence. No metaphor, no figure of speech, no heading that tells a story.
 - [name-numbers] Say what a thing is before referring to it by number: "pull request 121, the one that carried the wrong plan". A bare number, run id, or hash is not a reference.
 - [explain-commands] Every command comes with one sentence saying what it does and why it is run at that point.
-- [state-lists] When reporting state, use short labeled lists: what changed, what was verified (the command and its result), what remains.
+- [state-lists] When reporting state, use short labeled lists: what changed, what was verified (the command and its result), where the change sits (uncommitted, committed, pushed, in an open pull request, merged, or deployed), what you decided without my guidance, what flaws you know of, and what remains.
 - [check-claims] A claim is checked against the file or the command output before it is written. An unchecked claim is labelled as such in the same sentence or left out.
 
 ## 20 Vocabulary
