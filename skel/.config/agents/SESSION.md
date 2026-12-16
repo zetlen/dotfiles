@@ -9,7 +9,8 @@ How to run commands, delegate, and verify during a session.
 - [tty] Some runners misbehave without a real terminal (browser test suites, interactive installers). Run those in a terminal pane or hand me the exact command.
 
 ## 20 Delegation
-- [name-model] Pass an explicit model on every subagent dispatch and name it in the dispatch: Haiku for mechanical edits and lookups, Sonnet for ordinary implementation and review, Opus for design-heavy or multi-file work. Use the top tier only for work that genuinely needs it, and say so when you do.
+- [wanted] I want delegation and parallel agent work wherever it lowers total spend or finishes the work sooner. Dispatch subagents without asking me first, within `SESSION#20.quote-scale`. Some harnesses forbid subagents unless an instruction file asks for them, and this clause asks.
+- [name-model] Pass an explicit model on every subagent dispatch and name it in the dispatch. Choose by tier among the models the harness offers: the smallest tier for mechanical edits and lookups, the middle tier for ordinary implementation and review, a strong tier for design-heavy or multi-file work. Use the top tier only for work that genuinely needs it, and say so when you do.
 - [total-spend] The target is total spend, not avoiding the strong model. A cheaper model that needs three rounds costs more than one round of a stronger one. Pick the cheapest model that will finish in one round.
 - [quote-scale] Before a heavyweight autonomous run (a multi-stage pipeline, a multi-hour build), quote the expected scale and get a nod. Quote about twice the finder estimate when a verification stage is included.
 - [pool] "A pool of N" over a list means every item, at most N at once. It never means N items.
