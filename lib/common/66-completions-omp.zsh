@@ -1,18 +1,18 @@
 # Completion for ompo and ompp (lib/common/65-helpers-omp.sh): the first
-# argument completes overlay names, plus "default" for the config.yml roles.
+# argument completes overlay names, plus "current" for the config.yml roles.
 # -V keeps each group unsorted and the sort style covers fzf-tab, which
-# re-sorts matches on its own, so "default" stays first.
+# re-sorts matches on its own, so "current" stays first.
 
 _ompo() {
     local -a overlays
-    overlays=(default "$DOTFILE_PATH"/lib/omp/overlays/*.yml(N:t:r))
+    overlays=(current "$DOTFILE_PATH"/lib/omp/overlays/*.yml(N:t:r))
     overlays=(${overlays:#metered})
     (( CURRENT == 2 )) && _describe -V 'overlay' overlays
 }
 
 _ompp() {
     local -a setups overlays
-    setups=(default "$DOTFILE_PATH"/lib/omp/overlays/metered/*.yml(N:t:r))
+    setups=(current "$DOTFILE_PATH"/lib/omp/overlays/metered/*.yml(N:t:r))
     overlays=("$DOTFILE_PATH"/lib/omp/overlays/*.yml(N:t:r))
     overlays=(${overlays:#metered})
     (( CURRENT == 2 )) || return

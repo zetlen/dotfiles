@@ -27,7 +27,9 @@ free models. The repo owns `retry.fallbackChains` and `modelPresets`, so each
 run replaces the first and removes the second.
 Named sets of model roles live as overlays in `lib/omp/overlays`
 and apply to one session at a time: `ompo gpt` starts omp with the GPT
-roles. The `ompp` shell function starts a session that may also use
+roles, `ompo` alone uses the repo roles from
+`lib/omp/config/defaults.yml`, and `ompo current` uses whatever is in
+`~/.omp/agent/config.yml`. The `ompp` shell function starts a session that may also use
 pay-per-token providers: `ompp` alone adds paid fallbacks, and
 `ompp gemini` also selects the Gemini roles from `lib/omp/overlays/metered`.
 
