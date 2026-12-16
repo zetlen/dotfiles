@@ -17,7 +17,8 @@ these installs.
 The shared agent skills step clones `skulls` beside `.dotfiles` and links its
 skill directories into `~/.agents/skills` for Codex and oh-my-pi.
 Claude Code receives the same links in `~/.claude/skills`. Existing skill
-entries take precedence.
+entries take precedence. The step removes links to skills that `skulls` no
+longer has.
 Pull changes in the `skulls` checkout to update the linked skills.
 
 The oh-my-pi setup merges the fragments in `lib/omp/config` into

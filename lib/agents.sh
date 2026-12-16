@@ -17,6 +17,28 @@ link_agent_path() {
     fi
 }
 
+# Removes links in $1 that point into the skills folder $2 at a skill that
+# no longer exists there. Links to anything else, and real folders, stay.
+prune_agent_skill_links() {
+    local dir="$1" skills="$2" link target status=0
+    for link in "$dir"/*; do
+        [ -L "$link" ] || continue
+        target="$(readlink "$link")"
+        case "$target" in
+            "$skills"/*) ;;
+            *) continue ;;
+        esac
+        [ -e "$link" ] && continue
+        if rm "$link"; then
+            flog_log "Removed $link because $target no longer exists"
+        else
+            flog_error "Could not remove the stale link $link"
+            status=1
+        fi
+    done
+    return "$status"
+}
+
 install_shared_agent_skills() {
     local checkout="${DOTFILE_PATH%/*}/skulls" skill name
     local status=0 found=0
@@ -44,6 +66,8 @@ install_shared_agent_skills() {
         flog_error "No skill directories found in $checkout/skills"
         return 1
     fi
+    prune_agent_skill_links "$HOME/.agents/skills" "$checkout/skills" || status=1
+    prune_agent_skill_links "$HOME/.claude/skills" "$checkout/skills" || status=1
     return "$status"
 }
 

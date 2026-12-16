@@ -17,6 +17,12 @@ pre-commit:
     # These read files across lib/, os/ and skel/, so they run on every commit.
     antigravity:
       run: bash test/antigravity.test.sh
+    agent-skills:
+      glob:
+        - "lib/agents.sh"
+        - "lib/installing.sh"
+        - "test/agent-skills.test.sh"
+      run: bash test/agent-skills.test.sh
     claude-settings:
       run: bash test/claude-settings.test.sh
     cached-shell-init:
