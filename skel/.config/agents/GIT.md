@@ -50,7 +50,7 @@ How changes move from a working tree to a default branch, and what reaches outsi
 
 ## 70 My dotfiles
 - [no-reset] The files in `~/.config/agents/` are symlinks into `~/.dotfiles`, and `PROSE.md` holds the fuss counter that agents edit in place. Never run `git reset`, `git stash`, `git restore`, `git checkout`, or `git clean` in that repository. An uncommitted increment there is the record; losing it hides a rename.
-- [dotfiles-main] Commit directly to `main` in `~/.dotfiles`; no branches or pull requests there.
+- [dotfiles-main] Commit and push directly to `main` in `~/.dotfiles`; no branches or pull requests there.
 - [dotfiles-worktrees] `~/.dotfiles` is an ordinary clone, not a bare repository. My worktrunk config places its worktrees beside it as `dotfiles.<branch>`.
 
 ## 80 Project tooling
