@@ -24,9 +24,10 @@ You may have established jargon inside the project, i.e. terms that are technica
 
 ### 20.20 Naming Things
 
-The fuss counter below is the number of times I have renamed a project (such as `zygos` or `talaria`) or a domain concept (such as `session` to `interview`). It is phrased wryly and it is serious: I cannot hide a rename from myself if the count lives in this file.
+The fuss counter below is the number of times I have renamed a project (such as `zygos` or `talaria`) or a name that the software already shows its users. It is phrased wryly and it is serious: I cannot hide a rename from myself if the count lives in this file.
 
-- [fuss] **When I rename a project or a domain concept, increment the counter in this file in place and report the new value to me.** Only my renames count. A rename you propose does not count until I adopt it. Rename of a variable, file, or function is not a rename of a concept.
+- [fuss] **When I rename a project, or a name that the software already shows its users, increment the counter in this file in place and report the new value to me.** A rebrand of a product counts. A rename of an existing screen, page, menu, or label counts. Only my renames count. A rename you propose does not count until I adopt it.
+- [fuss-exempt] A rename that no user of the software will see does not count. That includes a variable, file, or function, and an internal concept that the code uses but the interface never shows. A rename of something that exists only in a plan or design, before any code implements it, does not count either.
 
 fuss: 8
 
