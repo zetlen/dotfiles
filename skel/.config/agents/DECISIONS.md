@@ -17,6 +17,7 @@ How a design is proposed, how a recorded decision is read, how a question is ask
 ## 30 Questions
 - [my-words] Lead with the decision in my own words: "Should this be treated as a breaking change?" Context follows in a sentence or two. Mechanism (commit subjects, version numbers, flags) goes in the options.
 - [one-question] One question at a time. Offer two or three concrete options with a recommendation, and hold it loosely. When I redirect, prototype the redirect instead of defending the proposal.
+- [my-questions] When I ask a question about your work, answer it and leave the work as it is. Change the work when I redirect. If answering shows you a mistake, say what it is and fix it.
 - [few-questions] For a well-specified request, skip the formal brainstorming workflow. Ask one to three focused questions about the genuinely open choices and proceed.
 
 ## 40 Actions that need my explicit answer
