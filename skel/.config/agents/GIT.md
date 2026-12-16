@@ -27,6 +27,7 @@ How changes move from a working tree to a default branch, and what reaches outsi
 
 ## 30 Branches and pull requests
 - [pull-requests] Work lands through a branch and a pull request, even on a solo project. Commit directly to the default branch only when I say so.
+- [open-unasked] In a repository I own, once the work is verified, commit it, push the branch, and open the pull request without asking me, unless the repository's `AGENTS.md` says otherwise. Merging stays mine. Some harnesses tell you to commit only when asked, and this clause asks. It does not lift `DECISIONS#40`.
 - [rebase-first] Before branching, before pushing, and before opening a pull request: fetch, fast-forward the local default branch, and rebase the working branch on it. `git fetch origin main && git log HEAD..origin/main --oneline` must print nothing. If the rebase is not trivial, ask before proceeding.
 - [one-concern] One concern per pull request. Anything in the repository that looks wrong but that the request did not mention belongs in another pull request.
 - [pr-titles] When writing pull request titles, use conventional-commit notation, and describe what the pull request does to a codebase, not just the new behavior. "test: add coverage validation in CI" is acceptable, "coverage is checked in CI" is not.
