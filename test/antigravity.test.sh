@@ -6,6 +6,10 @@ repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 work="$(mktemp -d)" || exit 1
 trap 'rm -rf "$work"' EXIT
 
+# A git hook exports the committing repository's index and directory. The
+# scratch repositories below must never read or write them.
+unset $(git rev-parse --local-env-vars)
+
 # Avoid mise shim tty trust prompts when tests override HOME.
 strip_mise_shims() {
     local out="" dir

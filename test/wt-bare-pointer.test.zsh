@@ -16,7 +16,7 @@ repo=${0:A:h:h}
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 export HOME=$scratch/home XDG_CONFIG_HOME=$scratch/home/.config
-unset GIT_DIR GIT_WORK_TREE
+unset $(git rev-parse --local-env-vars)
 for v in ${(k)parameters[(I)WORKTRUNK_*]}; do unset $v; done
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid
 export GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.invalid
