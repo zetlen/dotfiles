@@ -48,3 +48,6 @@ When you find gaps in test health, do this work in order. Fix failures on `main`
 - [raise-coverage] Meet the project's coverage target if it has one. Cover the untested behaviors whose failure could cause data loss, bypass a guard, or break a supported workflow. Report any remaining gaps and why they can wait. Never add more complexity to mocks than to the tests they support. See `TESTING#20.mock-growth`.
 - [check-ci-speed] Check CI for avoidable slowness and fix what you find.
 - [resume-features] Resume feature work only after the preceding steps are done.
+
+## 70 New work
+- [new-behavior] New behavior that a user or caller can observe ships with the minimum additional test in the same change, and that test fails when the behavior breaks. Where an existing case fits, add assertions to it instead of creating a new case. A change with no observable behavior gets no new test.
