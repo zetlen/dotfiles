@@ -1,0 +1,12 @@
+# Gemini on Google AI Ultra for every role, with OpenCode Go's Gemini judge.
+# Run with `ompo gemini`.
+# A null role hides the config.yml value, so that role resolves through its
+# built-in fallback (task through default, advisor through slow).
+modelRoles:
+  default: google-ai-ultra/gemini-4-neon
+  task: null
+  smol: google-ai-ultra/gemini-4-hydrogen
+  slow: google-ai-ultra/gemini-4-carbon
+  tiny: google-ai-ultra/gemini-3.5-flash-lite
+  advisor: null
+  judge: opencode-go/gemini-decision-2

@@ -5,5 +5,5 @@
 modelRoles:
   default: opencode-go/kimi-k3.1-pro
   task: opencode-go/kimi-k3.1-pro
-  slow: opencode-go/gemini-4-argon:high
+  slow: opencode-go/qwen4-max:high
   advisor: null
