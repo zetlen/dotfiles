@@ -5,6 +5,7 @@ atuin = "latest"
 "cargo:mergiraf" = "latest"
 "conda:vim" = "latest" # prebuilt; .vimrc's osc52 package needs 9.1.1984+
 "github:theimpostor/osc" = "latest"
+"github:TimotheFCN/rbw-ng" = "latest"
 bitwarden = "latest"
 "npm:corepack" = "latest"
 "pipx:rexi" = "latest"
