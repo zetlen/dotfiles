@@ -1,7 +1,7 @@
 # Overlays in lib/omp/overlays select a set of model roles for one omp
 # process, without writing ~/.omp/agent/config.yml.
 
-# Starts omp with the named subscription overlay (claude, gpt, ...).
+# Starts omp with the named subscription overlay (claude, gemini, ...).
 # With no arguments, uses the repo's roles from lib/omp/config/defaults.yml.
 # "current" starts omp with the config.yml roles and no overlay.
 ompo() {
@@ -26,8 +26,8 @@ ompo() {
 
 # Starts omp with lib/omp/overlays/metered.yml, which allows pay-per-token
 # providers and fallbacks for this session only. A first argument naming a
-# metered setup (gemini, glm, ...) or a subscription overlay (claude, gpt,
-# ...) loads it as well; "current" keeps the config.yml roles.
+# metered setup (gemini, glm, ...) or a subscription overlay (claude,
+# gemini, ...) loads it as well; "current" keeps the config.yml roles.
 ompp() {
     local dir="$DOTFILE_PATH/lib/omp/overlays" setup=()
     if [ "$1" = current ]; then

@@ -13,42 +13,34 @@ retry:
       - google-ai-ultra/gemini-4-neon
       - opencode-go/kimi-k3.1-pro
       - anthropic/claude-opus-5-5
-      - openai-codex/gpt-6.2-sol
       - opencode-zen/claude-opus-5-5
       - opencode-zen/gpt-6.2-sol
       - opencode-go/beam-free
     anthropic/claude-opus-5-5: *frontier
-    openai-codex/gpt-6.2-sol: *frontier
     opencode-go/kimi-k3.1-pro: *frontier
     google-ai-ultra/gemini-4-carbon: &heavy
       - google-ai-ultra/gemini-4-carbon
       - google-ai-ultra/gemini-4-neon
       - opencode-go/kimi-k3.1-pro
       - anthropic/claude-fable-5-2
-      - openai-codex/gpt-6.3-astra
       - anthropic/claude-opus-5-5
-      - openai-codex/gpt-6.2-sol
       - opencode-zen/claude-fable-5-2
       - opencode-zen/gpt-6.3-astra
       - opencode-go/beam-free
     anthropic/claude-fable-5-2: *heavy
-    openai-codex/gpt-6.3-astra: *heavy
     google-ai-ultra/gemini-4-hydrogen: &mid
       - google-ai-ultra/gemini-4-hydrogen
       - google-ai-ultra/gemini-4-neon
       - opencode-go/kimi-k3.1-pro
       - anthropic/claude-sonnet-5-5
-      - openai-codex/gpt-6.1-terra
       - opencode-zen/claude-sonnet-5-5
       - opencode-go/beam-free
     anthropic/claude-sonnet-5-5: *mid
-    openai-codex/gpt-6.1-terra: *mid
     google-ai-ultra/gemini-3.5-flash-lite: &small
       - google-ai-ultra/gemini-3.5-flash-lite
       # The failing model's own id on opencode-go, when opencode-go carries it.
       - opencode-go/*
       - anthropic/claude-haiku-5-5
-      - openai-codex/gpt-6-luna
       - opencode-go/gpt-6-luna
       - opencode-go/deepseek-v4.1-flash
       - opencode-go/qwen3.8-flash
@@ -56,18 +48,19 @@ retry:
       - opencode-zen/gpt-6-luna
       - opencode-go/beam-free
     anthropic/claude-haiku-5-5: *small
-    openai-codex/gpt-6-luna: *small
     opencode-go/claude-haiku-5-5: *small
     opencode-go/gpt-6-luna: *small
     opencode-go/deepseek-v4.1-flash: *small
     opencode-go/qwen3.8-flash: *small
     google-ai-ultra/*: *frontier
     anthropic/*: *frontier
-    openai-codex/*: *frontier
     default: *frontier
     judge:
       - opencode-go/gemini-decision-2
       - opencode-go/jev-1.14
       - opencode-go/gpt-6-luna-decision
+      - openrouter/~perplexity/pplx-decider-latest:free
+      - openrouter/~perplexity/pplx-decider-flash-latest:free
+      - openrouter/nvidia/nemotron-3.5-decision-8b:free
       - opencode-zen/jev-1.14
       - "@tiny"
