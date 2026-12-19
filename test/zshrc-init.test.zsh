@@ -23,7 +23,7 @@ trap 'rm -rf "$scratch"' EXIT
 ln -s $repo $scratch/.dotfiles
 ln -s $repo/skel/.zshrc $scratch/.zshrc
 plugins=$scratch/.config/zsh/plugins
-for p in fzf-tab zsh-vi-mode zsh-claudecode-completion zsh-bitwarden \
+for p in fzf-tab zsh-vi-mode zsh-claudecode-completion \
     zsh-completion-generators zsh-completions; do
     mkdir -p $plugins/$p && : >$plugins/$p/$p.plugin.zsh
 done

@@ -61,6 +61,7 @@ function __my-zsh-completions {
 	compinit
 	__git_worktree_register_completions
 	__omp_register_completions
+	cached_shell_init rbw rbw gen-completions zsh
 	zsh-plugin-load Aloxaf/fzf-tab
   # disable sort when completing `git checkout`
   zstyle ':completion:*:git-checkout:*' sort false
@@ -81,12 +82,6 @@ function __my-zsh-prompt {
 }
 
 [ -z "$SIMPLE_PROMPT" ] && __my-zsh-prompt
-
-function __my-zsh-plugins {
-	zsh-plugin-load zetlen/zsh-bitwarden
-}
-
-__my-zsh-plugins
 
 function __my-zsh-history {
     cached_shell_init atuin atuin init zsh --disable-up-arrow
