@@ -17,3 +17,8 @@ Rules for application code in any language that the session's other instructions
 
 ## 40 Style
 - [template-literals] JavaScript and TypeScript build strings with template literals, never with `+` concatenation. This applies to scratch scripts as well as repository code.
+
+## 50 Other systems
+- [speak-protocols] Talk to another system through the protocols and published contracts it serves, such as OpenID Connect discovery, OAuth protected resource metadata (RFC 9728), or its documented API. Never build against one product's implementation: its URL layout, its internal routes, or the text of its errors. Past failure example: Clockatoo's web app, daemon and command-line program built Keycloak's `/protocol/openid-connect/...` paths by hand instead of reading them from the issuer's discovery document.
+- [low-knowledge] Keep what a program knows about adjoining systems to a minimum. A program is given the address of its one direct neighbour and learns everything else from that neighbour, through the protocols the neighbour serves.
+- [shared-variables] When no protocol carries a value a program needs, take it from a variable that the infrastructure code shares between both sides, such as a value set in wayfinders-iac. A value built into the program is never the answer. There is always a protocol or a shared variable that does the job.

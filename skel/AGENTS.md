@@ -39,7 +39,7 @@ Load a skill when the task is what the skill is for. A matching keyword, a loose
 ## Sections
 
 ### [Code](CODE.md)
-Read before writing or reviewing application code: when replacing or removing anything, when adding logging, and for language-specific style.
+Read before writing or reviewing application code: when replacing or removing anything, when adding logging, when connecting to another system, and for language-specific style.
 
 ### [Testing](TESTING.md)
 Read before and while writing, auditing, reviewing, or debugging tests, including unit tests, functional tests, integration tests, end-to-end tests, and test helper code such as mocks, fixtures, and runners. Also read when a test fails.
