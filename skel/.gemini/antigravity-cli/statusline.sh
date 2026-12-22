@@ -280,11 +280,10 @@ if [ "$has_quota" = "1" ]; then
             label=""
             if ((q_count > 1)); then
                 label="${q_key#"$quota_prefix"}"
-                if [ "$label" = "weekly" ]; then
-                    label=""
-                else
-                    label="${label}:"
-                fi
+                case "$label" in
+                    5h|weekly) label="" ;;
+                    *) label="${label}:" ;;
+                esac
             fi
             printf -v q_item '%s\033[38;2;%sm%s %s%%%b' "$label" "$q_rgb" "$q_icon" "$q_pct" "$rst"
             if [ -n "$q_reset" ]; then
