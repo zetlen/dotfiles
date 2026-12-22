@@ -89,8 +89,18 @@ parsed="$(jq -r '
     (.vcs.type // ""),
     (.vcs.branch // ""),
     (if (.vcs.dirty | type) == "boolean" then (.vcs.dirty | tostring) else "" end),
-    ((.model.display_name // .model.id // "") | sub(" \\((low|medium|high|xhigh|max)\\)$"; ""; "i")),
-    (.model.effort // "" | ascii_upcase),
+    ((.model.display_name // .model.id // "") | sub(" \\((low|medium|high|xhigh|extra|max)\\)$"; ""; "i")),
+    # Fall back to model name/id suffixes because agy can encode effort there without setting model.effort.
+    (
+      (
+        (if (.model.effort | type) == "string" and (.model.effort | length) > 0 then .model.effort else null end)
+        // (if (.effort | type) == "object" and (.effort.level | type) == "string" and (.effort.level | length) > 0 then .effort.level else null end)
+        // (if (.effort | type) == "string" and (.effort | length) > 0 then .effort else null end)
+        // ([try ((.model.display_name // .model.id // "") | capture(" \\((?<e>low|medium|high|xhigh|extra|max)\\)$"; "i").e)] | first)
+        // ([try ((.model.id // "") | capture("-(?<e>low|medium|high|xhigh|extra|max)$"; "i").e)] | first)
+        // ""
+      ) | ascii_upcase
+    ),
     # Orchestrator names omit "Gemini" (e.g. "Orchestrator (Neon)") while drawing Gemini quotas unless a 3p planner is named.
     (
       [(.model.id // ""), (.model.display_name // "")]
@@ -219,7 +229,14 @@ right_parts=()
 if [ -n "$model_name" ]; then
     printf -v m_seg '\033[1;38;2;%sm%s%b' "$cyan" "$model_name" "$rst"
     if [ -n "$effort" ]; then
-        printf -v m_seg '%s \033[38;2;%sm󰧑 %s%b' "$m_seg" "$pink" "${effort:0:1}" "$rst"
+        case "$effort" in
+            LOW) effort_letter=L ;;
+            MEDIUM) effort_letter=M ;;
+            HIGH) effort_letter=H ;;
+            XHIGH|EXTRA|EXTRA_HIGH|EXTRA-HIGH|MAX) effort_letter=X ;;
+            *) effort_letter="${effort:0:1}" ;;
+        esac
+        printf -v m_seg '%s \033[38;2;%sm󰧑 %s%b' "$m_seg" "$pink" "$effort_letter" "$rst"
     fi
     right_parts+=("$m_seg")
 fi

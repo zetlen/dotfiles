@@ -577,10 +577,39 @@ EOF
     pass "statusline filters quotas strictly to active model family"
 }
 
+test_statusline_effort_indicator() {
+    local input want out plain
+    local cases=(
+        '{"model":{"id":"Gemini Neon (Low)","display_name":"Gemini Neon (Low)"}}'$'\t''Gemini Neon 󰧑 L'
+        '{"model":{"id":"Gemini Carbon (Medium)","display_name":"Gemini Carbon (Medium)","effort":"medium"}}'$'\t''Gemini Carbon 󰧑 M'
+        '{"model":{"id":"Gemini Neon (High)","display_name":"Gemini Neon (High)"}}'$'\t''Gemini Neon 󰧑 H'
+        '{"model":{"id":"Gemini Neon (XHigh)","display_name":"Gemini Neon (XHigh)"}}'$'\t''Gemini Neon 󰧑 X'
+        '{"model":{"id":"Gemini 4 Neon (Extra)","display_name":"Gemini 4 Neon (Extra)"}}'$'\t''Gemini 4 Neon 󰧑 X'
+        '{"model":{"id":"gemini-4-neon-xhigh","display_name":"Gemini 4 Neon"}}'$'\t''Gemini 4 Neon 󰧑 X'
+        '{"model":{"id":"claude-opus-5-5","display_name":"Claude Opus 5.5"},"effort":{"level":"max"}}'$'\t''Claude Opus 5.5 󰧑 X'
+        '{"model":{"id":"Orchestrator (Neon)","display_name":"Orchestrator (Neon)"}}'$'\t''Orchestrator (Neon)'
+    )
+    local entry
+    for entry in "${cases[@]}"; do
+        IFS=$'\t' read -r input want <<<"$entry"
+        out="$(printf '%s' "$input" | HOME="$work" "$statusline")" || {
+            fail_case "statusline renders effort indicator" "exited nonzero for: $input"
+            return
+        }
+        plain="$(printf '%s' "$out" | strip_ansi)"
+        if [ "$plain" != "$want" ]; then
+            fail_case "statusline renders effort indicator" "for $input want '$want', got '$plain'"
+            return
+        fi
+    done
+    pass "statusline extracts and normalizes L/M/H/X effort indicator"
+}
+
 test_statusline_empty_and_malformed
 test_statusline_full_wide_and_git
 test_statusline_narrow_and_modes
 test_statusline_preserves_backslashes
 test_statusline_quota_filtering_by_model
+test_statusline_effort_indicator
 
 exit "$fail"
