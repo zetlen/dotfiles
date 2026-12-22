@@ -12,18 +12,18 @@ retry:
     google-ai-ultra/gemini-4-neon: &frontier
       - google-ai-ultra/gemini-4-neon
       - opencode-go/kimi-k3.1-pro
-      - anthropic/claude-opus-5-5
+      - anthropic/claude-opus-5-6
       - opencode-zen/claude-opus-5-5
       - opencode-zen/gpt-6.2-sol
       - opencode-go/beam-free
-    anthropic/claude-opus-5-5: *frontier
+    anthropic/claude-opus-5-6: *frontier
     opencode-go/kimi-k3.1-pro: *frontier
     google-ai-ultra/gemini-4-carbon: &heavy
       - google-ai-ultra/gemini-4-carbon
       - google-ai-ultra/gemini-4-neon
       - opencode-go/kimi-k3.1-pro
       - anthropic/claude-fable-5-2
-      - anthropic/claude-opus-5-5
+      - anthropic/claude-opus-5-6
       - opencode-zen/claude-fable-5-2
       - opencode-zen/gpt-6.3-astra
       - opencode-go/beam-free
@@ -32,10 +32,10 @@ retry:
       - google-ai-ultra/gemini-4-hydrogen
       - google-ai-ultra/gemini-4-neon
       - opencode-go/kimi-k3.1-pro
-      - anthropic/claude-sonnet-5-5
+      - anthropic/claude-sonnet-5-6
       - opencode-zen/claude-sonnet-5-5
       - opencode-go/beam-free
-    anthropic/claude-sonnet-5-5: *mid
+    anthropic/claude-sonnet-5-6: *mid
     google-ai-ultra/gemini-3.5-flash-lite: &small
       - google-ai-ultra/gemini-3.5-flash-lite
       # The failing model's own id on opencode-go, when opencode-go carries it.

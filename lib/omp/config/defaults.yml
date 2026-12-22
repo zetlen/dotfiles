@@ -1,5 +1,5 @@
 modelRoles:
-  default: anthropic/claude-opus-5-5
+  default: anthropic/claude-opus-5-6
   smol: anthropic/claude-haiku-5-5
   slow: google-ai-ultra/gemini-4-carbon:high
   tiny: google-ai-ultra/gemini-4-hydrogen
