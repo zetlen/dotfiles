@@ -227,7 +227,7 @@ fi
 right_parts=()
 
 if [ -n "$model_name" ]; then
-    printf -v m_seg '\033[1;38;2;%sm󰫢 %s%b' "$cyan" "$model_name" "$rst"
+    printf -v m_seg '\033[1;38;2;%sm󰫢  %s%b' "$cyan" "$model_name" "$rst"
     if [ -n "$effort" ]; then
         case "$effort" in
             LOW) effort_letter=L ;;
