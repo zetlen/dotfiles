@@ -273,6 +273,10 @@ if [ "$has_quota" = "1" ]; then
         for entry in "${quota_lines[@]}"; do
             IFS=$'\t' read -r q_key q_pct q_reset <<<"$entry"
             q_rgb="$(usage_rgb "$q_pct")"
+            case "$q_key" in
+                5h|*-5h) q_icon='' ;;
+                *) q_icon='' ;;
+            esac
             label=""
             if ((q_count > 1)); then
                 label="${q_key#"$quota_prefix"}"
@@ -282,7 +286,7 @@ if [ "$has_quota" = "1" ]; then
                     label="${label}:"
                 fi
             fi
-            printf -v q_item '%s\033[38;2;%sm %s%%%b' "$label" "$q_rgb" "$q_pct" "$rst"
+            printf -v q_item '%s\033[38;2;%sm%s %s%%%b' "$label" "$q_rgb" "$q_icon" "$q_pct" "$rst"
             if [ -n "$q_reset" ]; then
                 q_item="${q_item}  $(humanize_time "$q_reset")"
             fi
