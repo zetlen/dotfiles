@@ -276,8 +276,11 @@ if [ "$has_quota" = "1" ]; then
             label=""
             if ((q_count > 1)); then
                 label="${q_key#"$quota_prefix"}"
-                [ "$label" = "weekly" ] && label="7d"
-                label="${label}:"
+                if [ "$label" = "weekly" ]; then
+                    label=""
+                else
+                    label="${label}:"
+                fi
             fi
             printf -v q_item '%s\033[38;2;%sm %s%%%b' "$label" "$q_rgb" "$q_pct" "$rst"
             if [ -n "$q_reset" ]; then

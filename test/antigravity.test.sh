@@ -393,7 +393,7 @@ EOF
         return
     }
     plain="$(printf '%s' "$out" | strip_ansi)"
-    for token in "i |" "git-proj" "main*" "Gemini 4 Argon" "M" "43%" "~\$1.25" "5h:" "10%" "1h1m" "7d:" "50%" "1d1h" "plan" "sub:1" "bg:2" "art:3" "q:1" "working"; do
+    for token in "i |" "git-proj" "main*" "Gemini 4 Argon" "M" "43%" "~\$1.25" "5h:" "10%" "1h1m" "  50%" "1d1h" "plan" "sub:1" "bg:2" "art:3" "q:1" "working"; do
         if [[ "$plain" != *"$token"* ]]; then
             fail_case "statusline renders full wide payload" "missing '$token' in: $plain"
             return
@@ -488,7 +488,7 @@ EOF
         return
     }
     plain="$(printf '%s' "$out" | strip_ansi)"
-    for token in "Orchestrator (Neon)" "5h:" "8%" "3h21m" "7d:" "66%" "1d5h"; do
+    for token in "Orchestrator (Neon)" "5h:" "8%" "3h21m" "  66%" "1d5h"; do
         if [[ "$plain" != *"$token"* ]]; then
             fail_case "statusline renders Gemini quotas for Orchestrator (Neon)" "missing '$token' in: $plain"
             return
@@ -514,7 +514,7 @@ EOF
         return
     }
     plain="$(printf '%s' "$out" | strip_ansi)"
-    for token in "Claude Sonnet 5.5" "5h:" "25%" "1h30m" "7d:" "86%" "2d1h"; do
+    for token in "Claude Sonnet 5.5" "5h:" "25%" "1h30m" "  86%" "2d1h"; do
         if [[ "$plain" != *"$token"* ]]; then
             fail_case "statusline renders 3p quotas for Claude Sonnet 5.5" "missing '$token' in: $plain"
             return
@@ -540,7 +540,7 @@ EOF
         return
     }
     plain="$(printf '%s' "$out" | strip_ansi)"
-    for token in "Orchestrator (Claude Opus 5.5)" "5h:" "25%" "1h30m" "7d:" "86%" "2d1h"; do
+    for token in "Orchestrator (Claude Opus 5.5)" "5h:" "25%" "1h30m" "  86%" "2d1h"; do
         if [[ "$plain" != *"$token"* ]]; then
             fail_case "statusline renders 3p quotas for Orchestrator (Claude Opus 5.5)" "missing '$token' in: $plain"
             return
