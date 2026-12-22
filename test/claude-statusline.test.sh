@@ -21,7 +21,7 @@ fail=0
 check() {
     local got
     got="$(printf '%s' "$2" |
-        TMPDIR="$work" PATH="$work/bin:$PATH" "$repo/skel/.claude/statusline.sh" |
+        XDG_RUNTIME_DIR="$work" PATH="$work/bin:$PATH" "$repo/skel/.claude/statusline.sh" |
         sed $'s/\033\\[[0-9;]*m//g')"
     if [ "$got" = "$3" ]; then
         printf 'ok   %s\n' "$1"

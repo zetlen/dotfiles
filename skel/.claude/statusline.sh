@@ -131,10 +131,16 @@ add_limit '' "$seven_day_used" "$seven_day_reset"
 # last run, reuse that run's line so the mode letter updates without the wait.
 # A run with an unchanged mode always calls starship, so git changes appear on
 # the next update that is not a mode change.
+#
+# The cached line names directories and branches, so it must not be written where
+# other users can read it or plant a symlink. XDG_RUNTIME_DIR (Linux) and TMPDIR
+# (macOS) are private to the user. With neither set there is no cache.
+umask 077
 cache=''
+cache_dir="${XDG_RUNTIME_DIR:-$TMPDIR}"
 cached_input='' cached_mode='' line=''
-if [ -n "$session_id" ]; then
-    cache="${TMPDIR:-/tmp}/claude-statusline-$session_id"
+if [ -n "$session_id" ] && [ -n "$cache_dir" ]; then
+    cache="$cache_dir/claude-statusline-$session_id"
     {
         IFS= read -r cached_input
         IFS= read -r cached_mode
