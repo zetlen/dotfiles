@@ -58,7 +58,7 @@ usage_rgb() {
     fi
 }
 
-payload="$(cat)"
+IFS= read -r -d '' payload || true
 
 # Uncomment if you ever want to examine the JSON fed to the status line directly.
 # echo "$payload" >> ~/.claude-statusline-snapshot.json
@@ -66,13 +66,15 @@ payload="$(cat)"
 # One jq call, one output line per field, read back in the same order. To add a
 # field: append a jq expression below and a matching `read` above it.
 {
+    IFS= read -r session_id
+    IFS= read -r starship_input
     read -r vim_mode
     read -r effort
     read -r five_hour_used
     read -r five_hour_reset
     read -r seven_day_used
     read -r seven_day_reset
-} < <(jq -r '(.vim.mode // ""), (.effort.level // "" | ascii_upcase), (.rate_limits.five_hour.used_percentage // ""), (.rate_limits.five_hour.resets_at // ""), (.rate_limits.seven_day.used_percentage // ""), (.rate_limits.seven_day.resets_at // "")' <<<"$payload" 2>/dev/null)
+} < <(jq -r '(.session_id // ""), ({cwd, workspace, model, context_window, cost: .cost.total_cost_usd} | tojson), (.vim.mode // ""), (.effort.level // "" | ascii_upcase), (.rate_limits.five_hour.used_percentage // ""), (.rate_limits.five_hour.resets_at // ""), (.rate_limits.seven_day.used_percentage // ""), (.rate_limits.seven_day.resets_at // "")' <<<"$payload" 2>/dev/null)
 
 
 
@@ -124,7 +126,27 @@ add_limit() {
 add_limit '' "$five_hour_used" "$five_hour_reset"
 add_limit '' "$seven_day_used" "$seven_day_reset"
 
-# starship leads with a newline -- root `add_newline`, on by default and wanted
-# in the shell prompt -- which would strand the prefix on a line of its own.
-line="$(starship statusline claude-code <<<"$payload")"
-printf '%s%s%s\n' "$prefix" "${line#$'\n'}" "${suffix% }"
+# starship and its git modules take most of the runtime, and none of their output
+# depends on the vim mode. When the mode is the only change since this session's
+# last run, reuse that run's line so the mode letter updates without the wait.
+# A run with an unchanged mode always calls starship, so git changes appear on
+# the next update that is not a mode change.
+cache=''
+cached_input='' cached_mode='' line=''
+if [ -n "$session_id" ]; then
+    cache="${TMPDIR:-/tmp}/claude-statusline-$session_id"
+    {
+        IFS= read -r cached_input
+        IFS= read -r cached_mode
+        IFS= read -r -d '' line
+    } 2>/dev/null <"$cache"
+fi
+if [ -z "$line" ] || [ "$cached_input" != "$starship_input" ] || [ "$cached_mode" = "$vim_mode" ]; then
+    line="$(starship statusline claude-code <<<"$payload")"
+    # starship leads with a newline -- root `add_newline`, on by default and
+    # wanted in the shell prompt -- which would strand the prefix on a line of
+    # its own.
+    line="${line#$'\n'}"
+fi
+printf '%s%s%s\n' "$prefix" "$line" "${suffix% }"
+[ -z "$cache" ] || printf '%s\n%s\n%s' "$starship_input" "$vim_mode" "$line" >"$cache"
