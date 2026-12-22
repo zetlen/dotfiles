@@ -227,7 +227,7 @@ fi
 right_parts=()
 
 if [ -n "$model_name" ]; then
-    printf -v m_seg '\033[1;38;2;%sm%s%b' "$cyan" "$model_name" "$rst"
+    printf -v m_seg '\033[1;38;2;%sm󰫢 %s%b' "$cyan" "$model_name" "$rst"
     if [ -n "$effort" ]; then
         case "$effort" in
             LOW) effort_letter=L ;;
@@ -304,7 +304,8 @@ if [ "$has_quota" = "1" ]; then
             fi
             printf -v q_item '%s\033[38;2;%sm%s %s%%%b' "$label" "$q_rgb" "$q_icon" "$q_pct" "$rst"
             if [ -n "$q_reset" ]; then
-                q_item="${q_item}  $(humanize_time "$q_reset")"
+                printf -v q_reset_seg '\033[2m %s%b' "$(humanize_time "$q_reset")" "$rst"
+                q_item="${q_item} ${q_reset_seg}"
             fi
             if [ -n "$q_rendered" ]; then
                 q_rendered="${q_rendered} ${q_item}"
