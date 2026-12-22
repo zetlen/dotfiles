@@ -16,22 +16,24 @@ humanize_time() {
     [ "$days" -gt 0 ] && final_str="${days}d"
     [ "$hours" -gt 0 ] && final_str="${final_str}${hours}h"
     [ "$days" -eq 0 ] && final_str="${final_str}$(((total_secs % 3600) / 60))m"
-    printf "%s" "$final_str"
+    REPLY="$final_str"
 }
 
-# Linearly interpolates two "r;g;b" strings at $3/100 (integer 0-100).
+# Linearly interpolates two "r;g;b" strings at $3/100 (integer 0-100) into REPLY.
 lerp_rgb() {
-    local -a from to out=()
-    local IFS=';' pct="$3" i
-    read -ra from <<<"$1"
-    read -ra to <<<"$2"
-    for i in 0 1 2; do
-        out[i]=$(( from[i] + (to[i] - from[i]) * pct / 100 ))
-    done
-    echo "${out[*]}"
+    local pct="$3" r1 rest1 g1 b1 r2 rest2 g2 b2
+    r1="${1%%;*}"
+    rest1="${1#*;}"
+    g1="${rest1%%;*}"
+    b1="${rest1#*;}"
+    r2="${2%%;*}"
+    rest2="${2#*;}"
+    g2="${rest2%%;*}"
+    b2="${rest2#*;}"
+    REPLY="$(( r1 + (r2 - r1) * pct / 100 ));$(( g1 + (g2 - g1) * pct / 100 ));$(( b1 + (b2 - b1) * pct / 100 ))"
 }
 
-# Maps 0-100 usage % along green -> gold -> red so 50% lands on pure gold.
+# Maps 0-100 usage % along green -> gold -> red into REPLY so 50% lands on pure gold.
 usage_rgb() {
     local pct="${1%%.*}"
     case "$pct" in ''|*[!0-9]*) pct=0 ;; esac
@@ -45,46 +47,62 @@ usage_rgb() {
 }
 
 truncate_dir() {
-    local path="$1" width="$2" n prev last p3 tilde='~'
-    local -a parts
-    local IFS='/'
+    local path="$1" width="$2" tilde='~' slashes n rest last prev p3
     case "$path" in
         "$HOME") path="$tilde" ;;
         "$HOME"/*) path="${tilde}/${path#"$HOME"/}" ;;
     esac
-    read -ra parts <<<"$path"
-    n="${#parts[@]}"
-    if ((width < 100)) && ((${#path} > 24)) && ((n > 3)); then
-        prev="${parts[$((n - 2))]}"
-        last="${parts[$((n - 1))]}"
-        if [ "${parts[0]}" = "$tilde" ]; then
-            path="${tilde}/…/${prev}/${last}"
-        else
-            path="/…/${prev}/${last}"
+    if ((width < 100)) && ((${#path} > 24)); then
+        slashes="${path//[^\/]/}"
+        n=$((${#slashes} + 1))
+        if ((n > 3)); then
+            last="${path##*/}"
+            rest="${path%/*}"
+            prev="${rest##*/}"
+            case "$path" in
+                "${tilde}/"*) path="${tilde}/…/${prev}/${last}" ;;
+                *) path="/…/${prev}/${last}" ;;
+            esac
         fi
-    elif ((width >= 100)) && ((${#path} > 40)) && ((n > 4)); then
-        p3="${parts[$((n - 3))]}"
-        prev="${parts[$((n - 2))]}"
-        last="${parts[$((n - 1))]}"
-        if [ "${parts[0]}" = "$tilde" ]; then
-            path="${tilde}/…/${p3}/${prev}/${last}"
-        else
-            path="/…/${p3}/${prev}/${last}"
+    elif ((width >= 100)) && ((${#path} > 40)); then
+        slashes="${path//[^\/]/}"
+        n=$((${#slashes} + 1))
+        if ((n > 4)); then
+            last="${path##*/}"
+            rest="${path%/*}"
+            prev="${rest##*/}"
+            rest="${rest%/*}"
+            p3="${rest##*/}"
+            case "$path" in
+                "${tilde}/"*) path="${tilde}/…/${p3}/${prev}/${last}" ;;
+                *) path="/…/${p3}/${prev}/${last}" ;;
+            esac
         fi
     fi
-    printf "%s" "$path"
+    REPLY="$path"
 }
 
-payload="$(cat 2>/dev/null || true)"
+IFS= read -r -d '' payload || true
 
 # Uncomment to debug
 # echo "$payload" >> ~/.agy-statusline-snapshot.json
 
 [ -n "$payload" ] || exit 0
 
-# Parse all scalar fields in one jq pass; exit silently on malformed JSON.
+# Parse scalar fields and filtered quota buckets in one jq pass; exit silently on malformed JSON.
 parsed="$(jq -r '
-    (.vim.mode // ""),
+    # Orchestrator names omit "Gemini" (e.g. "Orchestrator (Neon)") while drawing Gemini quotas unless a 3p planner is named.
+    (
+      [(.model.id // ""), (.model.display_name // "")]
+      | map(select(type == "string" and length > 0))
+      | join(" ")
+      | ascii_downcase
+      | if length == 0 then ""
+        elif test("gemini") or (test("orchestrator") and (test("claude|opus|sonnet|haiku|gpt|openai|anthropic") | not)) then "gemini-"
+        else "3p-"
+        end
+    ) as $prefix
+    | (.vim.mode // ""),
     (.workspace.current_dir // .cwd // ""),
     (.vcs.type // ""),
     (.vcs.branch // ""),
@@ -101,17 +119,7 @@ parsed="$(jq -r '
         // ""
       ) | ascii_upcase
     ),
-    # Orchestrator names omit "Gemini" (e.g. "Orchestrator (Neon)") while drawing Gemini quotas unless a 3p planner is named.
-    (
-      [(.model.id // ""), (.model.display_name // "")]
-      | map(select(type == "string" and length > 0))
-      | join(" ")
-      | ascii_downcase
-      | if length == 0 then ""
-        elif test("gemini") or (test("orchestrator") and (test("claude|opus|sonnet|haiku|gpt|openai|anthropic") | not)) then "gemini-"
-        else "3p-"
-        end
-    ),
+    $prefix,
     (if (.context_window.used_percentage | type) == "number" then (.context_window.used_percentage | tostring) else "" end),
     (if (.cost.total_usd | type) == "number" and .cost.total_usd > 0 then (.cost.total_usd | tostring) else "" end),
     (if (.cost.total_usd | type) == "number" and .cost.total_usd > 0 then (if .cost.total_usd >= 5 then "2" elif .cost.total_usd >= 1 then "1" else "0" end) else "" end),
@@ -125,10 +133,22 @@ parsed="$(jq -r '
     (.agent_state // ""),
     (if .tool_confirmation_pending == true then "true" else "false" end),
     (.terminal_width // 120 | tostring),
-    (if (.quota | type == "object") and ((.quota | length) > 0) then "1" else "0" end)
+    (
+      (.quota // {})
+      | if type == "object" then to_entries[] else empty end
+      | select($prefix == "" or (.key | startswith($prefix)))
+      | select(.value | type == "object" and (.disabled != true) and (.remaining_fraction | type == "number"))
+      | [
+          .key,
+          (((1 - .value.remaining_fraction) * 100) | if . < 0 then 0 elif . > 100 then 100 else round end | tostring),
+          (if (.value.reset_in_seconds | type) == "number" then (.value.reset_in_seconds | floor | tostring) else "" end)
+        ]
+      | @tsv
+    )
 ' <<<"$payload" 2>/dev/null)" || exit 0
 [ -n "$parsed" ] || exit 0
 
+quota_lines=()
 {
     read -r vim_mode
     read -r dir
@@ -151,7 +171,9 @@ parsed="$(jq -r '
     read -r agent_state
     read -r tool_confirm
     read -r term_width
-    read -r has_quota
+    while IFS= read -r q_line; do
+        [ -n "$q_line" ] && quota_lines+=("$q_line")
+    done
 } <<<"$parsed"
 
 case "$term_width" in ''|*[!0-9]*) term_width=120 ;; esac
@@ -187,27 +209,42 @@ if [ -n "$vim_letter" ]; then
 fi
 
 # ─── Directory and Git ───────────────────────────────────────────────────────
-git_root=""
+is_git_root=0
 if [ -n "$dir" ] && [ -d "$dir" ] && { [ -z "$vcs_type" ] || [ "$vcs_type" = "git" ]; }; then
-    # --no-optional-locks avoids lock contention on frequent statusline refreshes.
-    git_root="$(git -C "$dir" --no-optional-locks rev-parse --show-toplevel 2>/dev/null || true)"
-    if [ -z "$vcs_branch" ] && [ -n "$git_root" ]; then
-        vcs_branch="$(git -C "$dir" --no-optional-locks symbolic-ref --short HEAD 2>/dev/null || git -C "$dir" --no-optional-locks rev-parse --short HEAD 2>/dev/null || true)"
-    fi
-    if [ -z "$vcs_dirty" ] && [ -n "$git_root" ]; then
-        if ! git -C "$dir" --no-optional-locks diff --quiet --ignore-submodules 2>/dev/null ||
-            ! git -C "$dir" --no-optional-locks diff --cached --quiet --ignore-submodules 2>/dev/null; then
-            vcs_dirty="true"
-        else
-            vcs_dirty="false"
+    if [ -z "$vcs_branch" ] || [ -z "$vcs_dirty" ]; then
+        # --no-optional-locks avoids lock contention; -uno skips untracked scans to match diff --quiet.
+        if git_status="$(git -C "$dir" --no-optional-locks status --porcelain=v2 --branch -uno --ignore-submodules 2>/dev/null)"; then
+            [ -e "$dir/.git" ] && is_git_root=1
+            git_oid=""
+            git_head=""
+            git_dirty="false"
+            while IFS= read -r g_line; do
+                case "$g_line" in
+                    "# branch.oid "*) git_oid="${g_line#"# branch.oid "}" ;;
+                    "# branch.head "*) git_head="${g_line#"# branch.head "}" ;;
+                    "# "*|"") ;;
+                    *) git_dirty="true" ;;
+                esac
+            done <<<"$git_status"
+            if [ -z "$vcs_branch" ]; then
+                if [ "$git_head" = "(detached)" ]; then
+                    vcs_branch="${git_oid:0:7}"
+                else
+                    vcs_branch="$git_head"
+                fi
+            fi
+            [ -z "$vcs_dirty" ] && vcs_dirty="$git_dirty"
         fi
+    else
+        [ -e "$dir/.git" ] && is_git_root=1
     fi
 fi
 
 left=""
 if [ -n "$dir" ]; then
-    short_dir="$(truncate_dir "$dir" "$term_width")"
-    if [ -n "$git_root" ] && [ "$dir" = "$git_root" ]; then
+    truncate_dir "$dir" "$term_width"
+    short_dir="$REPLY"
+    if [ "$is_git_root" = "1" ]; then
         printf -v left '\033[38;2;%sm%s%b' "$green" "$short_dir" "$rst"
     else
         printf -v left '\033[34m%s%b' "$short_dir" "$rst"
@@ -267,54 +304,41 @@ if [ -n "$cost_usd" ]; then
 fi
 
 # ─── Quota buckets ───────────────────────────────────────────────────────────
-if [ "$has_quota" = "1" ]; then
-    quota_lines=()
-    while IFS=$'\t' read -r q_key q_pct q_reset; do
-        [ -n "$q_key" ] && quota_lines+=("${q_key}"$'\t'"${q_pct}"$'\t'"${q_reset}")
-    done < <(jq -r --arg prefix "$quota_prefix" '
-        (.quota // {})
-        | to_entries[]
-        | select($prefix == "" or (.key | startswith($prefix)))
-        | select(.value | type == "object" and (.disabled != true) and (.remaining_fraction | type == "number"))
-        | [
-            .key,
-            (((1 - .value.remaining_fraction) * 100) | if . < 0 then 0 elif . > 100 then 100 else round end | tostring),
-            (if (.value.reset_in_seconds | type) == "number" then (.value.reset_in_seconds | floor | tostring) else "" end)
-          ]
-        | @tsv
-    ' <<<"$payload" 2>/dev/null || true)
-
-    q_count="${#quota_lines[@]}"
-    if ((q_count > 0)); then
-        q_rendered=""
-        for entry in "${quota_lines[@]}"; do
-            IFS=$'\t' read -r q_key q_pct q_reset <<<"$entry"
-            q_rgb="$(usage_rgb "$q_pct")"
-            case "$q_key" in
-                5h|*-5h) q_icon='' ;;
-                *) q_icon='' ;;
+q_count="${#quota_lines[@]}"
+if ((q_count > 0)); then
+    q_rendered=""
+    for entry in "${quota_lines[@]}"; do
+        q_key="${entry%%$'\t'*}"
+        q_rest="${entry#*$'\t'}"
+        q_pct="${q_rest%%$'\t'*}"
+        q_reset="${q_rest#*$'\t'}"
+        usage_rgb "$q_pct"
+        q_rgb="$REPLY"
+        case "$q_key" in
+            5h|*-5h) q_icon='' ;;
+            *) q_icon='' ;;
+        esac
+        label=""
+        if ((q_count > 1)); then
+            label="${q_key#"$quota_prefix"}"
+            case "$label" in
+                5h|weekly) label="" ;;
+                *) label="${label}:" ;;
             esac
-            label=""
-            if ((q_count > 1)); then
-                label="${q_key#"$quota_prefix"}"
-                case "$label" in
-                    5h|weekly) label="" ;;
-                    *) label="${label}:" ;;
-                esac
-            fi
-            printf -v q_item '%s\033[38;2;%sm%s %s%%%b' "$label" "$q_rgb" "$q_icon" "$q_pct" "$rst"
-            if [ -n "$q_reset" ]; then
-                printf -v q_reset_seg '\033[38;2;%sm %s%b' "$gray" "$(humanize_time "$q_reset")" "$rst"
-                q_item="${q_item} ${q_reset_seg}"
-            fi
-            if [ -n "$q_rendered" ]; then
-                q_rendered="${q_rendered} ${q_item}"
-            else
-                q_rendered="$q_item"
-            fi
-        done
-        right_parts+=("$q_rendered")
-    fi
+        fi
+        printf -v q_item '%s\033[38;2;%sm%s %s%%%b' "$label" "$q_rgb" "$q_icon" "$q_pct" "$rst"
+        if [ -n "$q_reset" ]; then
+            humanize_time "$q_reset"
+            printf -v q_reset_seg '\033[38;2;%sm %s%b' "$gray" "$REPLY" "$rst"
+            q_item="${q_item} ${q_reset_seg}"
+        fi
+        if [ -n "$q_rendered" ]; then
+            q_rendered="${q_rendered} ${q_item}"
+        else
+            q_rendered="$q_item"
+        fi
+    done
+    right_parts+=("$q_rendered")
 fi
 
 # ─── Execution mode, sandbox, active counters, state ─────────────────────────

@@ -609,11 +609,61 @@ test_statusline_effort_indicator() {
     pass "statusline extracts and normalizes L/M/H/X effort indicator"
 }
 
+test_statusline_git_subdir_clean_and_detached() {
+    local proj="$work/git-clean" sha out plain
+    mkdir -p "$proj/sub"
+    git -C "$proj" init -q -b main
+    git -C "$proj" config user.name "Test"
+    git -C "$proj" config user.email "test@example.com"
+    printf 'hello\n' >"$proj/README.md"
+    git -C "$proj" add README.md
+    git -C "$proj" commit -q --no-gpg-sign -m "init"
+    printf 'ignored\n' >"$proj/untracked.txt"
+
+    # Clean root ignores untracked files (-uno) and colors directory green.
+    out="$(printf '{"cwd":"%s","vcs":{"type":"git"}}' "$proj" | HOME="$work" "$statusline")" || {
+        fail_case "statusline renders clean git root" "exited nonzero"
+        return
+    }
+    plain="$(printf '%s' "$out" | strip_ansi)"
+    if [[ "$out" != *$'\033[38;2;0;170;48m'* ]] || [[ "$plain" != *"main" ]] || [[ "$plain" == *"main*"* ]]; then
+        fail_case "statusline renders clean git root in green without dirty marker" "got: $plain"
+        return
+    fi
+
+    # Subdirectory renders blue while still showing branch name.
+    out="$(printf '{"cwd":"%s/sub","vcs":{"type":"git"}}' "$proj" | HOME="$work" "$statusline")" || {
+        fail_case "statusline renders git subdir" "exited nonzero"
+        return
+    }
+    plain="$(printf '%s' "$out" | strip_ansi)"
+    if [[ "$out" != *$'\033[34m'* ]] || [[ "$plain" != *"main" ]]; then
+        fail_case "statusline renders git subdir in blue with branch" "got: $plain"
+        return
+    fi
+
+    # Detached HEAD renders the 7-char short commit SHA.
+    git -C "$proj" checkout -q --detach HEAD
+    sha="$(git -C "$proj" rev-parse --short=7 HEAD)"
+    out="$(printf '{"cwd":"%s","vcs":{"type":"git"}}' "$proj" | HOME="$work" "$statusline")" || {
+        fail_case "statusline renders detached HEAD" "exited nonzero"
+        return
+    }
+    plain="$(printf '%s' "$out" | strip_ansi)"
+    if [[ "$plain" != *" ${sha}" ]]; then
+        fail_case "statusline renders detached HEAD short SHA" "want '* $sha', got: $plain"
+        return
+    fi
+
+    pass "statusline handles clean git root, subdir coloring, and detached HEAD"
+}
+
 test_statusline_empty_and_malformed
 test_statusline_full_wide_and_git
 test_statusline_narrow_and_modes
 test_statusline_preserves_backslashes
 test_statusline_quota_filtering_by_model
 test_statusline_effort_indicator
+test_statusline_git_subdir_clean_and_detached
 
 exit "$fail"
