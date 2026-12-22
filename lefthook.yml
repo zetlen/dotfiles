@@ -25,6 +25,11 @@ pre-commit:
       run: bash test/agent-skills.test.sh
     claude-settings:
       run: bash test/claude-settings.test.sh
+    claude-statusline:
+      glob:
+        - "skel/.claude/statusline.sh"
+        - "test/claude-statusline.test.sh"
+      run: bash test/claude-statusline.test.sh
     cached-shell-init:
       run: zsh test/cached-shell-init.test.zsh
     rbw-bp:

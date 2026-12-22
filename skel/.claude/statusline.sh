@@ -40,7 +40,7 @@ lerp_rgb() {
     echo "${out[*]}"
 }
 
-# Weekly-usage percent as an "r;g;b" string, walking green -> gold -> red the
+# Rate-limit usage percent as an "r;g;b" string, walking green -> gold -> red the
 # way [[claude_context.display]] steps through starship.toml's context-window
 # gauge (same three palette colours below) -- but as one continuous ramp
 # rather than three hard-edged tiers, since starship's threshold styling has
@@ -68,9 +68,11 @@ payload="$(cat)"
 {
     read -r vim_mode
     read -r effort
+    read -r five_hour_used
+    read -r five_hour_reset
     read -r seven_day_used
     read -r seven_day_reset
-} < <(jq -r '(.vim.mode // ""), (.effort.level // "" | ascii_upcase), (.rate_limits.seven_day.used_percentage // 0), (.rate_limits.seven_day.resets_at // "")' <<<"$payload" 2>/dev/null)
+} < <(jq -r '(.vim.mode // ""), (.effort.level // "" | ascii_upcase), (.rate_limits.five_hour.used_percentage // ""), (.rate_limits.five_hour.resets_at // ""), (.rate_limits.seven_day.used_percentage // ""), (.rate_limits.seven_day.resets_at // "")' <<<"$payload" 2>/dev/null)
 
 
 
@@ -83,7 +85,7 @@ pink='232;85;135'  # #e85587
 
 # Also [palettes.z] -- and also the exact colours [[claude_context.display]]
 # steps through for the context-window gauge -- reused here as gradient stops
-# so the weekly-usage bar reads as the same visual language.
+# so the rate-limit gauges read as the same visual language.
 usage_green='0;170;48'  # #00AA30
 usage_gold='223;173;0'  # #dfad00
 usage_red='204;36;29'   # #cc241d
@@ -109,15 +111,20 @@ if [ -n "$effort" ]; then
     printf -v suffix '\033[38;2;%sm%s\033[0m ' "$pink" "󰧑 ${effort:0:1}"
 fi
 
-if [ -n "$seven_day_used" ]; then
-    __now="$(date +%s)"
-    __resets_in="$(humanize_time $((seven_day_reset - __now)))"
-    __usage_rgb="$(usage_rgb "$seven_day_used")"
-    printf -v suffix '%s\033[38;2;%sm %.0f%%\033[0m  %s' \
-        "$suffix" "$__usage_rgb" "$seven_day_used" "$__resets_in"
-fi
+# Appends one rate-limit gauge to $suffix: <icon> <used percent> <reset epoch>.
+# Plans differ in which windows they have, and an absent one renders nothing.
+add_limit() {
+    local icon="$1" used="$2" reset="$3" resets_in
+    [ -n "$used" ] || return 0
+    resets_in=$((reset - $(date +%s)))
+    ((resets_in < 0)) && resets_in=0
+    printf -v suffix '%s\033[38;2;%sm%s %.0f%%\033[0m  %s ' \
+        "$suffix" "$(usage_rgb "$used")" "$icon" "$used" "$(humanize_time "$resets_in")"
+}
+add_limit '' "$five_hour_used" "$five_hour_reset"
+add_limit '' "$seven_day_used" "$seven_day_reset"
 
 # starship leads with a newline -- root `add_newline`, on by default and wanted
 # in the shell prompt -- which would strand the prefix on a line of its own.
 line="$(starship statusline claude-code <<<"$payload")"
-printf '%s%s%s\n' "$prefix" "${line#$'\n'}" "$suffix"
+printf '%s%s%s\n' "$prefix" "${line#$'\n'}" "${suffix% }"
