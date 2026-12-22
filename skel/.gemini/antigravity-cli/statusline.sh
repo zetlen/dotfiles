@@ -91,6 +91,17 @@ parsed="$(jq -r '
     (if (.vcs.dirty | type) == "boolean" then (.vcs.dirty | tostring) else "" end),
     ((.model.display_name // .model.id // "") | sub(" \\((low|medium|high|xhigh|max)\\)$"; ""; "i")),
     (.model.effort // "" | ascii_upcase),
+    # Orchestrator names omit "Gemini" (e.g. "Orchestrator (Neon)") while drawing Gemini quotas unless a 3p planner is named.
+    (
+      [(.model.id // ""), (.model.display_name // "")]
+      | map(select(type == "string" and length > 0))
+      | join(" ")
+      | ascii_downcase
+      | if length == 0 then ""
+        elif test("gemini") or (test("orchestrator") and (test("claude|opus|sonnet|haiku|gpt|openai|anthropic") | not)) then "gemini-"
+        else "3p-"
+        end
+    ),
     (if (.context_window.used_percentage | type) == "number" then (.context_window.used_percentage | tostring) else "" end),
     (if (.cost.total_usd | type) == "number" and .cost.total_usd > 0 then (.cost.total_usd | tostring) else "" end),
     (if (.cost.total_usd | type) == "number" and .cost.total_usd > 0 then (if .cost.total_usd >= 5 then "2" elif .cost.total_usd >= 1 then "1" else "0" end) else "" end),
@@ -116,6 +127,7 @@ parsed="$(jq -r '
     read -r vcs_dirty
     read -r model_name
     read -r effort
+    read -r quota_prefix
     read -r ctx_pct
     read -r cost_usd
     read -r cost_tier
@@ -242,9 +254,10 @@ if [ "$has_quota" = "1" ]; then
     quota_lines=()
     while IFS=$'\t' read -r q_key q_pct q_reset; do
         [ -n "$q_key" ] && quota_lines+=("${q_key}"$'\t'"${q_pct}"$'\t'"${q_reset}")
-    done < <(jq -r '
+    done < <(jq -r --arg prefix "$quota_prefix" '
         (.quota // {})
         | to_entries[]
+        | select($prefix == "" or (.key | startswith($prefix)))
         | select(.value | type == "object" and (.disabled != true) and (.remaining_fraction | type == "number"))
         | [
             .key,
@@ -262,7 +275,7 @@ if [ "$has_quota" = "1" ]; then
             q_rgb="$(usage_rgb "$q_pct")"
             label=""
             if ((q_count > 1)); then
-                label="${q_key#gemini-}"
+                label="${q_key#"$quota_prefix"}"
                 [ "$label" = "weekly" ] && label="7d"
                 label="${label}:"
             fi

@@ -371,6 +371,8 @@ test_statusline_full_wide_and_git() {
   "context_window": {"used_percentage": 42.6},
   "cost": {"total_usd": 1.25, "estimated": true},
   "quota": {
+    "3p-5h": {"remaining_fraction": 0.25, "reset_in_seconds": 5400},
+    "3p-weekly": {"remaining_fraction": 0.1, "reset_in_seconds": 180000},
     "gemini-5h": {"remaining_fraction": 0.9, "reset_in_seconds": 3660},
     "gemini-weekly": {"remaining_fraction": 0.5, "reset_in_seconds": 90000}
   },
@@ -401,6 +403,12 @@ EOF
         fail_case "statusline strips redundant effort suffix from model name" "still had (Medium) in: $plain"
         return
     fi
+    for forbidden in "3p-" "75%" "90%"; do
+        if [[ "$plain" == *"$forbidden"* ]]; then
+            fail_case "statusline omits 3p quota buckets for Gemini model" "unexpected '$forbidden' in: $plain"
+            return
+        fi
+    done
     pass "statusline renders vim, git, model/effort, context, cost, multi-quota, mode, sandbox, counters, and state"
 }
 
@@ -458,9 +466,121 @@ EOF
     fi
 }
 
+test_statusline_quota_filtering_by_model() {
+    local all_quotas payload out plain
+    all_quotas='{
+    "3p-5h": {"remaining_fraction": 0.75, "reset_in_seconds": 5400},
+    "3p-weekly": {"remaining_fraction": 0.14, "reset_in_seconds": 176400},
+    "gemini-5h": {"remaining_fraction": 0.92, "reset_in_seconds": 12060},
+    "gemini-weekly": {"remaining_fraction": 0.34, "reset_in_seconds": 104460}
+  }'
+
+    # Gemini Orchestrator renders Gemini buckets and omits 3p buckets.
+    payload=$(cat <<EOF
+{
+  "model": {"id": "Orchestrator (Neon)", "display_name": "Orchestrator (Neon)"},
+  "quota": $all_quotas
+}
+EOF
+)
+    out="$(printf '%s' "$payload" | HOME="$work" "$statusline")" || {
+        fail_case "statusline filters quotas for Orchestrator (Neon)" "exited nonzero"
+        return
+    }
+    plain="$(printf '%s' "$out" | strip_ansi)"
+    for token in "Orchestrator (Neon)" "5h:" "8%" "3h21m" "7d:" "66%" "1d5h"; do
+        if [[ "$plain" != *"$token"* ]]; then
+            fail_case "statusline renders Gemini quotas for Orchestrator (Neon)" "missing '$token' in: $plain"
+            return
+        fi
+    done
+    for forbidden in "3p-" "25%" "1h30m" "86%" "2d1h"; do
+        if [[ "$plain" == *"$forbidden"* ]]; then
+            fail_case "statusline omits 3p quotas for Orchestrator (Neon)" "unexpected '$forbidden' in: $plain"
+            return
+        fi
+    done
+
+    # Third-party model renders 3p buckets with prefix stripped and omits Gemini buckets.
+    payload=$(cat <<EOF
+{
+  "model": {"id": "claude-sonnet-5-5", "display_name": "Claude Sonnet 5.5"},
+  "quota": $all_quotas
+}
+EOF
+)
+    out="$(printf '%s' "$payload" | HOME="$work" "$statusline")" || {
+        fail_case "statusline filters quotas for Claude Sonnet 5.5" "exited nonzero"
+        return
+    }
+    plain="$(printf '%s' "$out" | strip_ansi)"
+    for token in "Claude Sonnet 5.5" "5h:" "25%" "1h30m" "7d:" "86%" "2d1h"; do
+        if [[ "$plain" != *"$token"* ]]; then
+            fail_case "statusline renders 3p quotas for Claude Sonnet 5.5" "missing '$token' in: $plain"
+            return
+        fi
+    done
+    for forbidden in "3p-" "8%" "3h21m" "66%" "1d5h"; do
+        if [[ "$plain" == *"$forbidden"* ]]; then
+            fail_case "statusline omits Gemini quotas for Claude Sonnet 5.5" "unexpected '$forbidden' in: $plain"
+            return
+        fi
+    done
+
+    # Orchestrator with third-party planner renders 3p buckets and omits Gemini buckets.
+    payload=$(cat <<EOF
+{
+  "model": {"id": "Orchestrator (Claude Opus 5.5)", "display_name": "Orchestrator (Claude Opus 5.5)"},
+  "quota": $all_quotas
+}
+EOF
+)
+    out="$(printf '%s' "$payload" | HOME="$work" "$statusline")" || {
+        fail_case "statusline filters quotas for Orchestrator (Claude Opus 5.5)" "exited nonzero"
+        return
+    }
+    plain="$(printf '%s' "$out" | strip_ansi)"
+    for token in "Orchestrator (Claude Opus 5.5)" "5h:" "25%" "1h30m" "7d:" "86%" "2d1h"; do
+        if [[ "$plain" != *"$token"* ]]; then
+            fail_case "statusline renders 3p quotas for Orchestrator (Claude Opus 5.5)" "missing '$token' in: $plain"
+            return
+        fi
+    done
+    for forbidden in "3p-" "8%" "3h21m" "66%" "1d5h"; do
+        if [[ "$plain" == *"$forbidden"* ]]; then
+            fail_case "statusline omits Gemini quotas for Orchestrator (Claude Opus 5.5)" "unexpected '$forbidden' in: $plain"
+            return
+        fi
+    done
+
+    # Third-party model with only Gemini buckets omits all quota output (no fallback).
+    payload=$(cat <<EOF
+{
+  "model": {"id": "claude-sonnet-5-5", "display_name": "Claude Sonnet 5.5"},
+  "quota": {
+    "gemini-5h": {"remaining_fraction": 0.92, "reset_in_seconds": 12060},
+    "gemini-weekly": {"remaining_fraction": 0.34, "reset_in_seconds": 104460}
+  }
+}
+EOF
+)
+    out="$(printf '%s' "$payload" | HOME="$work" "$statusline")" || {
+        fail_case "statusline omits Gemini buckets when 3p model has none" "exited nonzero"
+        return
+    }
+    plain="$(printf '%s' "$out" | strip_ansi)"
+    if [ "$plain" != "Claude Sonnet 5.5" ]; then
+        fail_case "statusline omits Gemini fallback for 3p model" "want 'Claude Sonnet 5.5', got: $plain"
+        return
+    fi
+
+    pass "statusline filters quotas strictly to active model family"
+}
+
 test_statusline_empty_and_malformed
 test_statusline_full_wide_and_git
 test_statusline_narrow_and_modes
 test_statusline_preserves_backslashes
+test_statusline_quota_filtering_by_model
 
 exit "$fail"
