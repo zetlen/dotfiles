@@ -304,7 +304,7 @@ if [ "$has_quota" = "1" ]; then
             fi
             printf -v q_item '%s\033[38;2;%sm%s %s%%%b' "$label" "$q_rgb" "$q_icon" "$q_pct" "$rst"
             if [ -n "$q_reset" ]; then
-                printf -v q_reset_seg '\033[2m %s%b' "$(humanize_time "$q_reset")" "$rst"
+                printf -v q_reset_seg '\033[38;2;%sm %s%b' "$gray" "$(humanize_time "$q_reset")" "$rst"
                 q_item="${q_item} ${q_reset_seg}"
             fi
             if [ -n "$q_rendered" ]; then

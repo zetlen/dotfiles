@@ -399,7 +399,7 @@ EOF
             return
         fi
     done
-    if [[ "$out" != *$'\033[2m 1h1m\033[0m'* ]]; then
+    if [[ "$out" != *$'\033[38;2;115;136;136m 1h1m\033[0m'* ]]; then
         fail_case "statusline dims quota reset timers" "missing dimmed reset timer in raw output"
         return
     fi
