@@ -124,7 +124,7 @@ test_settings_fresh_host() {
     local command rendered
     command="$(jq -r '.statusLine.command' "$live")"
     if ! rendered="$(HOME="$home" sh -c "$command" <<<'{"model":{"display_name":"Test model"}}')" ||
-        [ "$(printf '%s' "$rendered" | strip_ansi)" != "󰫢  Test model" ]; then
+        [ "$(printf '%s' "$rendered" | strip_ansi)" != "󰫢 Test model" ]; then
         fail_case "fresh setup runs the configured statusline" "got: $rendered"
         return
     fi
@@ -393,7 +393,7 @@ EOF
         return
     }
     plain="$(printf '%s' "$out" | strip_ansi)"
-    for token in "i |" "git-proj" "main*" "󰫢  Gemini 4 Argon" "M" "43%" "~\$1.25" "  10%" "1h1m" "  50%" "1d1h" "plan" "sub:1" "bg:2" "art:3" "q:1" "working"; do
+    for token in "i |" "git-proj" "main*" "󰫢 Gemini 4 Argon" "M" "43%" "~\$1.25" "  10%" "1h1m" "  50%" "1d1h" "plan" "sub:1" "bg:2" "art:3" "q:1" "working"; do
         if [[ "$plain" != *"$token"* ]]; then
             fail_case "statusline renders full wide payload" "missing '$token' in: $plain"
             return
@@ -443,7 +443,7 @@ EOF
     }
     plain="$(printf '%s' "$out" | strip_ansi)"
     # shellcheck disable=SC2088
-    for token in "V |" "~/…/service/api" "󰫢  Gemini 4 Neon" "85%" "20%" "2h0m" "auto" "confirm"; do
+    for token in "V |" "~/…/service/api" "󰫢 Gemini 4 Neon" "85%" "20%" "2h0m" "auto" "confirm"; do
         if [[ "$plain" != *"$token"* ]]; then
             fail_case "statusline renders narrow payload" "missing '$token' in: $plain"
             return
@@ -463,7 +463,7 @@ test_statusline_preserves_backslashes() {
 EOF
 )"
     out="$(printf '%s' "$out" | strip_ansi)"
-    if [ "$out" = '/project\notes | 󰫢  Model\name' ]; then
+    if [ "$out" = '/project\notes | 󰫢 Model\name' ]; then
         pass "statusline prints backslashes in display text literally"
     else
         fail_case "statusline prints backslashes in display text literally" "got: $out"
@@ -492,7 +492,7 @@ EOF
         return
     }
     plain="$(printf '%s' "$out" | strip_ansi)"
-    for token in "󰫢  Orchestrator (Neon)" "  8%" "3h21m" "  66%" "1d5h"; do
+    for token in "󰫢 Orchestrator (Neon)" "  8%" "3h21m" "  66%" "1d5h"; do
         if [[ "$plain" != *"$token"* ]]; then
             fail_case "statusline renders Gemini quotas for Orchestrator (Neon)" "missing '$token' in: $plain"
             return
@@ -518,7 +518,7 @@ EOF
         return
     }
     plain="$(printf '%s' "$out" | strip_ansi)"
-    for token in "󰫢  Claude Sonnet 5.5" "  25%" "1h30m" "  86%" "2d1h"; do
+    for token in "󰫢 Claude Sonnet 5.5" "  25%" "1h30m" "  86%" "2d1h"; do
         if [[ "$plain" != *"$token"* ]]; then
             fail_case "statusline renders 3p quotas for Claude Sonnet 5.5" "missing '$token' in: $plain"
             return
@@ -544,7 +544,7 @@ EOF
         return
     }
     plain="$(printf '%s' "$out" | strip_ansi)"
-    for token in "󰫢  Orchestrator (Claude Opus 5.5)" "  25%" "1h30m" "  86%" "2d1h"; do
+    for token in "󰫢 Orchestrator (Claude Opus 5.5)" "  25%" "1h30m" "  86%" "2d1h"; do
         if [[ "$plain" != *"$token"* ]]; then
             fail_case "statusline renders 3p quotas for Orchestrator (Claude Opus 5.5)" "missing '$token' in: $plain"
             return
@@ -573,8 +573,8 @@ EOF
         return
     }
     plain="$(printf '%s' "$out" | strip_ansi)"
-    if [ "$plain" != "󰫢  Claude Sonnet 5.5" ]; then
-        fail_case "statusline omits Gemini fallback for 3p model" "want '󰫢  Claude Sonnet 5.5', got: $plain"
+    if [ "$plain" != "󰫢 Claude Sonnet 5.5" ]; then
+        fail_case "statusline omits Gemini fallback for 3p model" "want '󰫢 Claude Sonnet 5.5', got: $plain"
         return
     fi
 
@@ -584,14 +584,14 @@ EOF
 test_statusline_effort_indicator() {
     local input want out plain
     local cases=(
-        '{"model":{"id":"Gemini Neon (Low)","display_name":"Gemini Neon (Low)"}}'$'\t''󰫢  Gemini Neon 󰧑 L'
-        '{"model":{"id":"Gemini Carbon (Medium)","display_name":"Gemini Carbon (Medium)","effort":"medium"}}'$'\t''󰫢  Gemini Carbon 󰧑 M'
-        '{"model":{"id":"Gemini Neon (High)","display_name":"Gemini Neon (High)"}}'$'\t''󰫢  Gemini Neon 󰧑 H'
-        '{"model":{"id":"Gemini Neon (XHigh)","display_name":"Gemini Neon (XHigh)"}}'$'\t''󰫢  Gemini Neon 󰧑 X'
-        '{"model":{"id":"Gemini 4 Neon (Extra)","display_name":"Gemini 4 Neon (Extra)"}}'$'\t''󰫢  Gemini 4 Neon 󰧑 X'
-        '{"model":{"id":"gemini-4-neon-xhigh","display_name":"Gemini 4 Neon"}}'$'\t''󰫢  Gemini 4 Neon 󰧑 X'
-        '{"model":{"id":"claude-opus-5-5","display_name":"Claude Opus 5.5"},"effort":{"level":"max"}}'$'\t''󰫢  Claude Opus 5.5 󰧑 X'
-        '{"model":{"id":"Orchestrator (Neon)","display_name":"Orchestrator (Neon)"}}'$'\t''󰫢  Orchestrator (Neon)'
+        '{"model":{"id":"Gemini Neon (Low)","display_name":"Gemini Neon (Low)"}}'$'\t''󰫢 Gemini Neon 󰧑 L'
+        '{"model":{"id":"Gemini Carbon (Medium)","display_name":"Gemini Carbon (Medium)","effort":"medium"}}'$'\t''󰫢 Gemini Carbon 󰧑 M'
+        '{"model":{"id":"Gemini Neon (High)","display_name":"Gemini Neon (High)"}}'$'\t''󰫢 Gemini Neon 󰧑 H'
+        '{"model":{"id":"Gemini Neon (XHigh)","display_name":"Gemini Neon (XHigh)"}}'$'\t''󰫢 Gemini Neon 󰧑 X'
+        '{"model":{"id":"Gemini 4 Neon (Extra)","display_name":"Gemini 4 Neon (Extra)"}}'$'\t''󰫢 Gemini 4 Neon 󰧑 X'
+        '{"model":{"id":"gemini-4-neon-xhigh","display_name":"Gemini 4 Neon"}}'$'\t''󰫢 Gemini 4 Neon 󰧑 X'
+        '{"model":{"id":"claude-opus-5-5","display_name":"Claude Opus 5.5"},"effort":{"level":"max"}}'$'\t''󰫢 Claude Opus 5.5 󰧑 X'
+        '{"model":{"id":"Orchestrator (Neon)","display_name":"Orchestrator (Neon)"}}'$'\t''󰫢 Orchestrator (Neon)'
     )
     local entry
     for entry in "${cases[@]}"; do
