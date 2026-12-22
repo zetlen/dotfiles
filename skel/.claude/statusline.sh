@@ -61,7 +61,7 @@ usage_rgb() {
 payload="$(cat)"
 
 # Uncomment if you ever want to examine the JSON fed to the status line directly.
-# echo "$payload" >> ~/.claudestatuslinetstuff.json
+# echo "$payload" >> ~/.claude-statusline-snapshot.json
 
 # One jq call, one output line per field, read back in the same order. To add a
 # field: append a jq expression below and a matching `read` above it.

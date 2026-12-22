@@ -76,6 +76,10 @@ truncate_dir() {
 }
 
 payload="$(cat 2>/dev/null || true)"
+
+# Uncomment to debug
+# echo "$payload" >> ~/.agy-statusline-snapshot.json
+
 [ -n "$payload" ] || exit 0
 
 # Parse all scalar fields in one jq pass; exit silently on malformed JSON.
