@@ -14,6 +14,14 @@ prune = "wt step prune --min-age 0"
 sw = "wt switch {{ args }}"
 nb = "wt switch -c {{ args }}"
 
+# pre-start blocks worktree creation so copied build caches finish before
+# project hooks or agent commands start writing to the new worktree.
+[pre-start]
+copy = "wt step copy-ignored --require-include"
+
+[step.copy-ignored]
+reflink-only = true
+
 # except dotfiles
 [projects."*/dotfiles"]
 worktree-path = "{{ repo_path }}/../{{ repo }}.{{ branch | sanitize }}"
