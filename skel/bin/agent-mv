@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Re-homes the Claude Code, Codex and oh-my-pi state of a directory, and of
-# everything below it, after (or before) the directory itself is moved.
+# Moves a directory together with the state that Claude Code, Codex and
+# oh-my-pi keep for it and for everything below it.
 # Runs on the bash 3.2 that macOS ships.
 set -euo pipefail
 
@@ -8,8 +8,9 @@ usage() {
     cat << 'EOF'
 usage: agent-mv [-n] OLD NEW
 
-Moves the sessions, memories, history and settings that Claude Code, Codex and
-oh-my-pi keep for OLD and its subdirectories to NEW. Does not move OLD itself.
+Renames the directory OLD to NEW, and moves the sessions, memories, history and
+settings that Claude Code, Codex and oh-my-pi keep for it and its
+subdirectories. If OLD has already been moved to NEW, moves only the latter.
 
   -n  show what would change, and change nothing
   -h  show this help
@@ -75,6 +76,14 @@ case $NEW in
     # be repeated.
     "$OLD"/*) die "NEW is inside OLD. Use two moves, through a path outside OLD." ;;
 esac
+
+if [ -d "$OLD" ]; then
+    [ ! -L "${1%/}" ] || die "$1 is a link. Name the directory it points to: $OLD"
+    [ ! -e "$NEW" ] || die "both directories exist: $OLD and $NEW"
+    [ -d "$(dirname "$NEW")" ] || die "no such directory: $(dirname "$NEW")"
+elif [ ! -d "$NEW" ]; then
+    die "neither directory exists: $OLD and $NEW"
+fi
 
 CLAUDE=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
 CLAUDE_JSON=${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json
@@ -291,6 +300,31 @@ done
 
 say "${DRY:+(dry run) }$OLD -> $NEW"
 
+# ------------------------------------------------------------ the directory
+
+if [ -d "$OLD" ] && [ -n "$DRY" ]; then
+    say "  directory: to move"
+elif [ -d "$OLD" ]; then
+    # Git worktrees and their repository refer to each other by absolute path.
+    git -C "$OLD" worktree list --porcelain 2> /dev/null | sed -n 's/^worktree //p' |
+        mapped | awk -F '\t' '{ print ($2 == "" ? $1 : $2) }' > "$WORK/worktrees" || true
+    mv "$OLD" "$NEW"
+    say "  directory: moved"
+    if [ "$(wc -l < "$WORK/worktrees")" -gt 1 ]; then
+        trees=()
+        while IFS= read -r tree; do
+            [ ! -e "$tree/.git" ] || trees+=("$tree")
+        done < "$WORK/worktrees"
+        if git -C "$NEW" worktree repair "${trees[@]}" > /dev/null 2>&1; then
+            say "  git worktrees: repaired"
+        else
+            warn "could not reconnect every git worktree. Run: git -C '$NEW' worktree repair <worktree>..."
+        fi
+    fi
+else
+    say "  directory: already moved"
+fi
+
 # -------------------------------------------------------------- Claude Code
 
 # Claude names a project's folder by replacing every UTF-16 unit outside
@@ -406,9 +440,9 @@ move_claude() {
     done
 
     find "$projects" -type f \( -name '*.jsonl' -o -name '*.jsonl.record' -o -name '*.json' \) -print0 2> /dev/null |
-        perl -0 -ne 'BEGIN { open my $l, "<", shift; local $/ = "\n"; chomp(@l = <$l>); $re = join "|", map { quotemeta } @l }
-            if (length $re && /$re/) { $skipped++ } else { print }
-            END { warn "warning: left $skipped file(s) of running Claude sessions unread. Run this again after they exit.\n" if $skipped }' "$WORK/live" | rewrite_fields transcripts
+        pl -0 -ne 'BEGIN { open my $l, "<", shift; local $/ = "\n"; chomp(@l = <$l>); $re = join "|", map { quotemeta } @l }
+            if (length $re && /$re/) { chomp; $skipped++ if slurp($_) =~ /(?<!\\)"cwd":"(?:$old_js)["\/]/ } else { print }
+            END { warn "warning: left $skipped file(s) of running Claude sessions as they are. Run this again after they exit.\n" if $skipped }' "$WORK/live" | rewrite_fields transcripts
     [ ! -f "$CLAUDE/history.jsonl" ] || printf '%s\0' "$CLAUDE/history.jsonl" | rewrite_fields "prompt history"
 
     # Files that refer to project folders by path. Codex keeps a list of the

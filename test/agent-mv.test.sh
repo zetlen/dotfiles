@@ -96,6 +96,15 @@ sqlite3 "$O/../stats.db" "CREATE TABLE messages(session_file, folder); CREATE TA
     INSERT INTO messages VALUES ('$from/t1/child.jsonl', '$(basename "$from")');
     INSERT INTO message_rollup VALUES ('$(basename "$from")');"
 
+# A repository with one worktree inside it and one beside it
+git() { command git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX
+{
+    git init -q "$old" && git -C "$old" commit -q --allow-empty -m one
+    git -C "$old" worktree add -q -b in "$old/tree" && git -C "$old" worktree add -q -b out "$R/beside"
+} || { echo 'could not make the test repository'; exit 1; }
+
 fingerprint() { (cd "$HOME" && find . -type f ! -name '*-shm' ! -name '*-wal' -exec cksum {} + | sort); }
 before=$(fingerprint)
 LSOF_OUT=$'p42\nn'"$old/sub"$'\n' "$repo/skel/bin/agent-mv" "$old" "$new" >/dev/null 2>&1
@@ -104,11 +113,22 @@ is "refuses to run while an agent is in the directory" "$?" 1
 is "refuses a destination inside the source" "$?" 1
 "$repo/skel/bin/agent-mv" -n "$old" "$new" >"$work/dry" 2>&1
 is "dry run succeeds" "$?" 0
+mkdir "$new"
+"$repo/skel/bin/agent-mv" "$old" "$new" >/dev/null 2>&1
+is "refuses when both directories exist" "$?" 1
+rmdir "$new"
+"$repo/skel/bin/agent-mv" "$R/typo" "$new" >/dev/null 2>&1
+is "refuses when neither directory exists" "$?" 1
+exists "refusals and the dry run leave the directory in place" "$old/sub"
 is "refusals and the dry run change nothing" "$(fingerprint)" "$before"
 
-mv "$old" "$new"
 "$repo/skel/bin/agent-mv" "$old" "$new" >"$work/out" 2>&1
-is "run succeeds after the directory has moved" "$?" 0
+is "run succeeds" "$?" 0
+exists "the directory moves" "$new/sub"
+for tree in "$new" "$new/tree" "$R/beside"; do
+    is "git worktree ${tree#"$R/"} lists every worktree at its place" \
+        "$(git -C "$tree" worktree list --porcelain 2>&1 | sed -n 's/^worktree //p' | sort)" "$(printf '%s\n' "$R/beside" "$new" "$new/tree")"
+done
 
 N=$P/$(slug "$new")
 want="{\"cwd\":\"$new\",\"text\":\"in $old and \\\"cwd\\\":\\\"$old\\\"\"}"$'\n'"{\"cwd\":\"$old-other\"}"
@@ -149,7 +169,7 @@ is "omp statistics move" "$(sqlite3 "$O/../stats.db" 'SELECT * FROM messages; SE
 
 after=$(fingerprint)
 "$repo/skel/bin/agent-mv" "$old" "$new" >/dev/null 2>&1
-is "second run changes nothing" "$(fingerprint)" "$after"
+is "running again after the directory has moved changes nothing" "$(fingerprint)" "$after"
 
 [ "$fail" = 0 ] || { echo '--- output of the run'; cat "$work/out"; }
 exit "$fail"
