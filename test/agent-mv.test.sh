@@ -3,13 +3,15 @@
 # stubbed, so no running agent on this machine reaches the result.
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+work="$(cd "$(mktemp -d)" && pwd -P)" || exit 1
+trap 'rm -rf "$work"' EXIT
+# A mise shim cannot find its tools once HOME changes.
+PATH=$(printf '%s' "$PATH" | tr : '\n' | grep -v '/mise/shims$' | paste -sd : -)
+unset CLAUDE_CONFIG_DIR CODEX_HOME PI_CODING_AGENT_DIR XDG_STATE_HOME
+export HOME="$work/home" TMPDIR="$work/tmp" PATH="$work/bin:$PATH"
 for cmd in jq perl sqlite3 zstd; do
     command -v "$cmd" >/dev/null || { echo "install $cmd to run this test"; exit 1; }
 done
-work="$(cd "$(mktemp -d)" && pwd -P)" || exit 1
-trap 'rm -rf "$work"' EXIT
-unset CLAUDE_CONFIG_DIR CODEX_HOME PI_CODING_AGENT_DIR XDG_STATE_HOME
-export HOME="$work/home" TMPDIR="$work/tmp" PATH="$work/bin:$PATH"
 fail=0
 
 is() { # is <name> <got> <want>
@@ -100,6 +102,30 @@ sqlite3 "$O/../stats.db" "CREATE TABLE messages(session_file, folder); CREATE TA
     INSERT INTO messages VALUES ('$from/t1/child.jsonl', '$(basename "$from")');
     INSERT INTO message_rollup VALUES ('$(basename "$from")');"
 
+# agy. Protobuf fields are a tag, a length and that many bytes.
+A=$HOME/.gemini/antigravity-cli
+field() { perl -e 'my ($n, $hex) = @ARGV; my $l = length($hex) / 2; my $o = chr($n << 3 | 2);
+    while ($l > 127) { $o .= chr($l & 127 | 128); $l >>= 7 } print uc unpack("H*", $o . chr $l), $hex' "$1" "$2"; }
+hex() { printf '%s' "$1" | xxd -p | tr -d '\n' | tr a-f A-F; }
+# A summary: a title, a number, and a message with two workspaces
+summary() { printf '%s' "$(field 1 "$(hex "see file://$old")")" 1007 \
+    "$(field 9 "$(field 1 "$(hex "file://$1/sub")")$(field 2 "$(hex "file://$R/app-two")")")"; }
+mkdir -p "$A/cache" "$A/conversations" "$A/brain/c1/.system_generated/subagents"
+jq -n --arg o "$old" --arg n "$new" --arg h "$HOME/repos/app" --arg r "$R" '{permissions: {allow: ["command(git -C \($o) push)"]},
+    trustedWorkspaces: [$o, $r, $h, $n, ($o + "/sub")]}' >"$A/settings.json"
+jq -n --arg o "$old" --arg n "$new" '{($o): "c1", ($n): "c2", ($o + "/sub"): "c3", ($o + "-other"): "c4"}' >"$A/cache/last_conversations.json"
+jq -n --arg o "$old" '{conversations: {c1: {summary: {Preview: "file://\($o)", WorkspaceURIs: ["file://\($o)"]}},
+    c2: {summary: {WorkspaceURIs: null}}}}' >"$A/cache/conversation_metadata.json"
+echo "{\"workspaceUris\":[\"file://$old/sub\"]}" >"$A/brain/c1/.system_generated/subagents/a1.json"
+echo "{\"display\":\"in $old\",\"workspace\":\"$HOME/repos/app\"}" >"$A/history.jsonl"
+field 1 "$(summary "$old")" | xxd -r -p >"$A/jetbox_summaries_proto.pb"
+sqlite3 "$A/conversation_summaries.db" "CREATE TABLE conversation_summaries(conversation_id, workspace_uris, raw_summary);
+    INSERT INTO conversation_summaries VALUES ('c1', '[\"file://$old\",\"file://$R/app-two\"]', X'$(summary "$old")');"
+sqlite3 "$A/conversations/c1.db" "CREATE TABLE trajectory_metadata_blob(id, data); CREATE TABLE steps(step_payload);
+    INSERT INTO trajectory_metadata_blob VALUES ('main', X'$(summary "$HOME/repos/app")');
+    INSERT INTO steps VALUES (X'$(summary "$old")');"
+touch -t 202601020304 "$A/conversations/c1.db"
+
 # A repository with a worktree inside it, one named after it beside it, and one
 # with a name of its own
 git() { command git -c user.name=t -c user.email=t@example.com -c commit.gpgsign=false -c core.hooksPath=/dev/null "$@"; }
@@ -131,7 +157,7 @@ is "refusals and the dry run change nothing" "$(fingerprint)" "$before"
 "$repo/skel/bin/agent-mv" "$old" "$new" >"$work/out" 2>&1
 is "run succeeds" "$?" 0
 is "each step reports that it is done" "$(grep ' done\.$' "$work/out")" \
-    "$(printf '%s done.\n' Directory 'Claude Code' Codex oh-my-pi)"
+    "$(printf '%s done.\n' Directory 'Claude Code' Codex oh-my-pi agy)"
 is "the dry run does not claim that anything is done" "$(grep -c ' done\.$' "$work/dry")" 0
 exists "the directory moves" "$new/sub"
 exists "a worktree named after the repository moves with it" "$new.topic/.git"
@@ -177,6 +203,27 @@ is "omp databases move" "$(sqlite3 "$O/agent.db" 'SELECT * FROM threads; SELECT 
     "$(printf '%s\n' "$to/t1.jsonl|$new/sub" "global:$old-other" "global:$new")"
 is "omp statistics move" "$(sqlite3 "$O/../stats.db" 'SELECT * FROM messages; SELECT * FROM message_rollup')" \
     "$(printf '%s\n' "$to/t1/child.jsonl|$(basename "$to")" "$(basename "$to")")"
+
+is "agy trusts the new directory once, and its permission rules do not change" "$(jq -c '[.trustedWorkspaces, .permissions.allow]' "$A/settings.json")" \
+    "[[\"$new\",\"$R\",\"$new/sub\"],[\"command(git -C $old push)\"]]"
+is "agy continues the conversation already saved for the new directory" "$(jq -cS . "$A/cache/last_conversations.json")" \
+    "$(jq -ncS --arg o "$old" --arg n "$new" '{($n): "c2", ($n + "/sub"): "c3", ($o + "-other"): "c4"}')"
+is "agy conversation list names the new directory, and its previews do not change" \
+    "$(jq -c '[.conversations[].summary]' "$A/cache/conversation_metadata.json")" \
+    "[{\"Preview\":\"file://$old\",\"WorkspaceURIs\":[\"file://$new\"]},{\"WorkspaceURIs\":null}]"
+is "agy subagents move" "$(jq -c .workspaceUris "$A/brain/c1/.system_generated/subagents/a1.json")" "[\"file://$new/sub\"]"
+is "agy history follows a symlinked spelling, and its prompts do not change" "$(cat "$A/history.jsonl")" "{\"display\":\"in $old\",\"workspace\":\"$new\"}"
+is "agy conversation summaries move" "$(sqlite3 "$A/conversation_summaries.db" 'SELECT workspace_uris, hex(raw_summary) FROM conversation_summaries')" \
+    "[\"file://$new\",\"file://$R/app-two\"]|$(summary "$new")"
+is "agy older summaries move" "$(xxd -p "$A/jetbox_summaries_proto.pb" | tr -d '\n' | tr a-f A-F)" "$(field 1 "$(summary "$new")")"
+is "agy conversation moves, and its steps do not change" \
+    "$(sqlite3 "$A/conversations/c1.db" 'SELECT hex(data) FROM trajectory_metadata_blob; SELECT hex(step_payload) FROM steps')" \
+    "$(summary "$new")"$'\n'"$(summary "$old")"
+is "agy conversation keeps its modification time" "$(perl -e 'print((stat shift)[9])' "$A/conversations/c1.db")" \
+    "$(perl -MTime::Local -e 'print timelocal(0, 4, 3, 2, 0, 2026)')"
+sqlite3 "$A/conversations/c1.db" <"$(find "$HOME/.local/state/agent-mv" -name c1.db.undo.sql)"
+is "agy conversation can be restored from the backup" "$(sqlite3 "$A/conversations/c1.db" 'SELECT hex(data) FROM trajectory_metadata_blob')" "$(summary "$HOME/repos/app")"
+"$repo/skel/bin/agent-mv" "$old" "$new" >/dev/null 2>&1
 
 after=$(fingerprint)
 "$repo/skel/bin/agent-mv" "$old" "$new" >/dev/null 2>&1

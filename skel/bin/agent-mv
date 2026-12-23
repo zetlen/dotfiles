@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Moves a directory together with the state that Claude Code, Codex and
-# oh-my-pi keep for it and for everything below it.
+# Moves a directory together with the state that Claude Code, Codex,
+# oh-my-pi and agy (Antigravity CLI) keep for it and for everything below it.
 # Runs on the bash 3.2 that macOS ships.
 set -euo pipefail
 
@@ -9,7 +9,7 @@ usage() {
 usage: agent-mv [-n] OLD NEW
 
 Renames the directory OLD to NEW, and moves the sessions, memories, history and
-settings that Claude Code, Codex and oh-my-pi keep for it and its
+settings that Claude Code, Codex, oh-my-pi and agy keep for it and its
 subdirectories. The git worktrees of a repository move with it: one beside it,
 such as OLD.topic, becomes NEW.topic. If OLD has already been moved to NEW, moves only the latter.
 
@@ -106,6 +106,7 @@ CLAUDE=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
 CLAUDE_JSON=${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json
 CODEX=${CODEX_HOME:-$HOME/.codex}
 OMP=${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}
+AGY=$HOME/.gemini/antigravity-cli
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -169,22 +170,26 @@ old_paths() {
 # Shared by the perl programs. $old matches every spelling of OLD where a path
 # to it, to a worktree beside it, or to something below them begins. Replacing
 # the match with $new keeps the rest. $old_js and $new_js are the same inside a
-# JSON string, and $old_text is for prose.
+# JSON string, $old_uri and $new_uri inside a file URI, and $old_text is for
+# prose.
 cat > "$WORK/AgentMv.pm" << 'EOF'
 package AgentMv;
 use strict;
 use warnings;
 use Cwd 'abs_path';
 use Exporter 'import';
-our @EXPORT = qw($old $old_js $old_text $new $new_js slurp replace);
+our @EXPORT = qw($old $old_js $old_text $old_uri $new $new_js $new_uri slurp replace uri proto);
 our $new = $ENV{NEW};
 my @olds = sort { length $b <=> length $a } split /\n/, $ENV{OLDS};
 my @suffixes = ('', grep { length } split /\n/, $ENV{SUFFIXES});
 sub any { return '(?:' . join('|', map { quotemeta } @_) . ')' }
 sub js { return map { s/(["\\])/\\$1/gr } @_ }
+sub uri { return map { 'file://' . s{([^A-Za-z0-9\-_.~\$&+,/:;=\@])}{sprintf '%%%02X', ord $1}ger } @_ }
 our ($new_js) = js($new);
+our ($new_uri) = uri($new);
 our $old = any(@olds) . '(?=' . any(@suffixes) . '(?:/|\z))';
 our $old_js = any(js(@olds)) . '(?=' . any(js(@suffixes)) . '["/])';
+our $old_uri = any(uri(@olds)) . '(?=' . any(map { substr $_, 7 } uri(@suffixes)) . '(?:/|\z))';
 our $old_text = any(@olds) . any(@suffixes) . '(?![\w.-])';
 
 sub slurp {
@@ -210,6 +215,55 @@ sub replace {
     rename $tmp, $file or die "$file: $!\n";
     return 1;
 }
+
+sub varint {
+    my ($bytes, $at) = @_;
+    my ($n, $shift) = (0, 0);
+    while ($$at < length $$bytes && $shift < 64) {
+        my $byte = ord substr $$bytes, $$at++, 1;
+        $n |= ($byte & 127) << $shift;
+        return $n if $byte < 128;
+        $shift += 7;
+    }
+    return;
+}
+
+# proto <message>: moves each string of a protobuf message that is as a whole a
+# file URI below OLD, and corrects the lengths of the messages around it.
+# Returns nothing if the bytes are not a message.
+sub proto {
+    my ($bytes) = @_;
+    my ($out, $at) = ('', 0);
+    while ($at < length $bytes) {
+        my $start = $at;
+        my $tag = varint(\$bytes, \$at);
+        return unless defined $tag && $tag > 7;
+        my $wire = $tag & 7;
+        my $body_at = $at;
+        if ($wire == 0) { defined varint(\$bytes, \$at) or return }
+        elsif ($wire == 1) { $at += 8 }
+        elsif ($wire == 5) { $at += 4 }
+        elsif ($wire == 2) {
+            my $size = varint(\$bytes, \$at);
+            return unless defined $size && $size <= length($bytes) - $at;
+            my $body = substr $bytes, $at, $size;
+            $at += $size;
+            my $moved = $body;
+            if ($body =~ m{^file://[^\x00-\x20]*\z}) { $moved =~ s/^$old_uri/$new_uri/ }
+            elsif (index($body, 'file://') >= 0) { $moved = proto($body) // $body }
+            if ($moved ne $body) {
+                my ($n, $length) = (length $moved, '');
+                while ($n > 127) { $length .= chr($n & 127 | 128); $n >>= 7 }
+                $out .= substr($bytes, $start, $body_at - $start) . $length . chr($n) . $moved;
+                next;
+            }
+        }
+        else { return }
+        return if $at > length $bytes;
+        $out .= substr $bytes, $start, $at - $start;
+    }
+    return $out;
+}
 1;
 EOF
 
@@ -218,7 +272,7 @@ pl() { perl -I"$WORK" -MAgentMv "$@"; }
 # Reads NUL-separated files and rewrites the fields that name a working
 # directory. Conversation text stays as it was written. Prints changed files.
 cat > "$WORK/fields.pl" << 'EOF'
-my $keys = 'cwd|live_cwd|relocatedCwd|originalCwd|worktreePath|project|projectPath|originalPath';
+my $keys = $ENV{KEYS} || 'cwd|live_cwd|relocatedCwd|originalCwd|worktreePath|project|projectPath|originalPath';
 local $/ = "\0";
 chomp(my @files = <STDIN>);
 for my $file (@files) {
@@ -232,7 +286,8 @@ for my $file (@files) {
 }
 EOF
 
-# rewrite_fields <label>: NUL-separated file names on stdin
+# rewrite_fields <label>: NUL-separated file names on stdin. KEYS replaces the
+# list of fields.
 rewrite_fields() {
     local n
     n=$(pl "$WORK/fields.pl" | wc -l)
@@ -320,11 +375,17 @@ sql_paths() {
     sql_update "$1" "$2" "$3" "CASE $cases END" "($where)"
 }
 
-# sql_json <db> <table> <column> [condition]: the column holds JSON with paths
+# sql_json <db> <table> <column> [condition] [uris]: the column holds JSON with
+# paths, or with file URIs if the last argument is "uris"
 sql_json() {
     local c="\"$3\"" value="\"$3\"" where=0 o n end
     while IFS= read -r o; do
-        n=$(json_text "$(printf '%s\n' "$o" | mapped | cut -f2)")
+        n=$(printf '%s\n' "$o" | mapped | cut -f2)
+        if [ "${5:-}" = uris ]; then
+            n=$(uris <<< "$n")
+            o=$(uris <<< "$o")
+        fi
+        n=$(json_text "$n")
         o=$(json_text "$o")
         for end in '"' /; do
             value="replace($value, $(quote "\"$o$end"), $(quote "\"$n$end"))"
@@ -340,9 +401,38 @@ mapped() {
     pl -ne 'chomp; my $p = $_; my $m = s/^$old/$new/ ? $_ : ""; print "$p\t$m\n"'
 }
 
+# uris: reads paths, prints them as file URIs
+uris() { pl -ne 'chomp; print uri($_), "\n"'; }
+
+# json_paths <file> <label> <jq filter>: the filter can use mv, which moves a
+# path or a file URI, and distinct, which drops repeated array entries.
+json_paths() {
+    local file=$1
+    [ -f "$file" ] || return 0
+    [ -s "$WORK/olds" ] || {
+        old_paths > "$WORK/old_paths"
+        mapped < "$WORK/old_paths" | cut -f2 > "$WORK/new_paths"
+        { cat "$WORK/new_paths" && uris < "$WORK/new_paths"; } > "$WORK/news"
+        { cat "$WORK/old_paths" && uris < "$WORK/old_paths"; } > "$WORK/olds"
+    }
+    jq --indent 2 --rawfile olds "$WORK/olds" --rawfile news "$WORK/news" '
+        [[($olds | split("\n")), ($news | split("\n"))] | transpose[] | select(.[0] != "")] as $pairs
+        | def mv: . as $p
+            | first($pairs[] | . as [$o, $n] | select($p == $o or ($p | startswith($o + "/"))) | $n + $p[($o | length):]) // $p;
+        def distinct: reduce .[] as $p ([]; if index([$p]) then . else . + [$p] end);
+        '"$3" "$file" > "$WORK/json"
+    ! jq -e --slurpfile b "$WORK/json" '. == $b[0]' "$file" > /dev/null || return 0
+    if [ -z "$DRY" ]; then
+        backup "$file"
+        pl -e 'my ($file, $from) = @ARGV; replace($file, slurp($from), -s $file) or die "$file changed, run again\n"' \
+            "$file" "$WORK/json"
+    fi
+    say "  ${file##*/}: $2"
+}
+
 # --------------------------------------------------------------- live agents
 
-busy=$(lsof -a -d cwd -c claude -c codex -c omp -Fpn 2> /dev/null | pl -ne '
+busy=$(lsof -a -d cwd -c claude -c codex -c omp -c agy -Fpn 2> /dev/null | pl -ne '
     chomp;
     if (/^p(\d+)/) { $pid = $1 }
     elsif (/^n($old.*|\Q$new\E(?:\/.*)?)$/) { print "  pid $pid in $1\n" }' || true)
@@ -532,25 +622,13 @@ move_claude() {
 
     [ -f "$CLAUDE_JSON" ] || return 0
     # Settings already saved for NEW win over the ones moved there.
-    file=$CLAUDE_JSON
-    jq --indent 2 --rawfile olds <(old_paths) --rawfile news <(old_paths | mapped | cut -f2) '
-        [[($olds | split("\n")), ($news | split("\n"))] | transpose[] | select(.[0] != "")] as $pairs
-        | def mv: . as $p
-            | first($pairs[] | . as [$o, $n] | select($p == $o or ($p | startswith($o + "/"))) | $n + $p[($o | length):]) // $p;
+    json_paths "$CLAUDE_JSON" "project settings" '
         (if .projects then .projects |= (to_entries
             | reduce (map(select((.key | mv) == .key)) + map(select((.key | mv) != .key)))[] as $e
                 ({}; .[$e.key | mv] = ($e.value + (.[$e.key | mv] // {})))) else . end)
         | (if .githubRepoPaths then .githubRepoPaths |= map_values(
-            if type == "array" then reduce (.[] | mv) as $p ([]; if index([$p]) then . else . + [$p] end) else . end)
-            else . end)' "$file" > "$WORK/claude.json"
-    if ! jq -e --slurpfile b "$WORK/claude.json" '. == $b[0]' "$file" > /dev/null; then
-        if [ -z "$DRY" ]; then
-            backup "$file"
-            pl -e 'my ($file, $from) = @ARGV; replace($file, slurp($from), -s $file) or die "$file changed, run again\n"' \
-                "$file" "$WORK/claude.json"
-        fi
-        say "  .claude.json: project settings"
-    fi
+            if type == "array" then map(mv) | distinct else . end)
+            else . end)'
 }
 
 # -------------------------------------------------------------------- Codex
@@ -824,6 +902,85 @@ move_omp() {
     done
 }
 
+# --------------------------------------------------------------------- agy
+
+# sql_proto <db> <table> <key column> <column>: the column holds protobuf
+# messages. A conversation database is mostly transcript, so the backup is the
+# SQL that puts the old values back.
+sql_proto() {
+    local db=$1 n
+    [ -f "$db" ] || return 0
+    if ! has_column "$db" "$2" "$4"; then
+        warn "$db has no $2.$4; this version stores it differently"
+        return 0
+    fi
+    sqlite3 -cmd '.timeout 10000' "$db" \
+        "SELECT quote(\"$3\") || ' ' || hex(\"$4\") FROM \"$2\" WHERE instr(CAST(\"$4\" AS BLOB), CAST('file://' AS BLOB))" |
+        pl -e '
+            my ($table, $key, $col, $undo) = @ARGV;
+            open my $u, ">", $undo or die "$undo: $!\n";
+            while (<STDIN>) {
+                my ($id, $was) = /^(.*) ([0-9A-F]*)$/s or die "unexpected row in $table\n";
+                my $now = proto(pack "H*", $was) // next;
+                $now = uc unpack "H*", $now;
+                next if $now eq $was;
+                # The condition keeps a value that agy has changed since it was read.
+                print qq{UPDATE "$table" SET "$col" = X\x27$now\x27 WHERE "$key" = $id AND "$col" = X\x27$was\x27;\n};
+                print {$u} qq{UPDATE "$table" SET "$col" = X\x27$was\x27 WHERE "$key" = $id;\n};
+            }
+            close $u or die "$undo: $!\n";' "$2" "$3" "$4" "$WORK/undo" > "$WORK/update"
+    [ -s "$WORK/update" ] || return 0
+    n=$(($(wc -l < "$WORK/update")))
+    if [ -z "$DRY" ]; then
+        (umask 077 && mkdir -p "$BACKUP${db%/*}" && cat "$WORK/undo" >> "$BACKUP$db.undo.sql")
+        touch -r "$db" "$WORK/stamp"
+        { echo 'BEGIN IMMEDIATE;' && cat "$WORK/update" && echo 'COMMIT;'; } | sqlite3 -bail -cmd '.timeout 10000' "$db"
+        touch -r "$WORK/stamp" "$db"
+    fi
+    say "  ${db##*/}: $2.$4, $n row(s)"
+}
+
+move_agy() {
+    local file
+    begin agy
+    [ -z "$(lsof -a -d cwd -c agy -Fp 2> /dev/null)" ] ||
+        warn "agy is running and can write old paths back. Run this again after it exits."
+
+    json_paths "$AGY/settings.json" "trusted workspaces" \
+        'if .trustedWorkspaces then .trustedWorkspaces |= (map(mv) | distinct) else . end'
+    # The conversation to continue in each directory. One for NEW wins.
+    json_paths "$AGY/cache/last_conversations.json" "last conversations" '
+        to_entries | reduce (map(select((.key | mv) != .key)) + map(select((.key | mv) == .key)))[] as $e
+            ({}; .[$e.key | mv] = $e.value)'
+    json_paths "$AGY/cache/conversation_metadata.json" workspaces '
+        if .conversations then .conversations |= map_values(
+            if .summary.WorkspaceURIs then .summary.WorkspaceURIs |= map(mv) else . end) else . end'
+    while IFS= read -r -d '' file; do
+        json_paths "$file" "subagent workspaces" 'if .workspaceUris then .workspaceUris |= map(mv) else . end'
+    done < <(find "$AGY"/brain/*/.system_generated/subagents -name '*.json' -print0 2> /dev/null |
+        pl -0 -ne 'chomp; my $f = $_; print "$f\0" if grep { /^$old_uri/ } slurp($f) =~ m{"(file://[^"]*)"}g')
+    [ ! -f "$AGY/history.jsonl" ] || printf '%s\0' "$AGY/history.jsonl" | KEYS=workspace rewrite_fields "prompt history"
+
+    sql_json "$AGY/conversation_summaries.db" conversation_summaries workspace_uris 1 uris
+    sql_proto "$AGY/conversation_summaries.db" conversation_summaries conversation_id raw_summary
+    for file in "$AGY"/conversations/*.db; do
+        sql_proto "$file" trajectory_metadata_blob id data
+    done
+    file=$AGY/jetbox_summaries_proto.pb
+    if [ -f "$file" ]; then
+        pl -e 'my ($from, $to) = @ARGV; my $was = slurp($from); my $now = proto($was) // $was;
+            exit if $now eq $was;
+            open my $out, ">:raw", $to or die "$to: $!\n";
+            print {$out} $now and close $out or die "$to: $!\n";' "$file" "$WORK/jetbox"
+        [ -f "$WORK/jetbox" ] || return 0
+        if [ -z "$DRY" ]; then
+            backup "$file"
+            pl -e 'my ($f, $t) = @ARGV; replace($f, slurp($t), -s $f) or die "$f changed, run again\n"' "$file" "$WORK/jetbox"
+        fi
+        say "  ${file##*/}: workspaces"
+    fi
+}
+
 if [ -d "$CLAUDE/projects" ]; then
     move_claude
     finish
@@ -836,11 +993,15 @@ if [ -d "$OMP/sessions" ]; then
     move_omp
     finish
 fi
+if [ -d "$AGY" ]; then
+    move_agy
+    finish
+fi
 
 # Settings and memories are prose or hand-written rules, so they are listed
 # instead of edited.
 mentions=$(find "$CLAUDE"/settings*.json "$CLAUDE"/projects/*/memory "$CODEX"/{config.toml,hooks.json,rules,memories} \
-    "$OMP"/{config.yml,mcp.json} "$OMP"/memories/--* {"$OLD","$NEW"}/.{claude,codex,omp} \
+    "$OMP"/{config.yml,mcp.json} "$OMP"/memories/--* "$AGY/settings.json" {"$OLD","$NEW"}/.{claude,codex,omp} \
     -type f \( -name '*.json' -o -name '*.md' -o -name '*.toml' -o -name '*.yml' -o -name '*.rules' \) -print0 2> /dev/null |
     pl -0 -ne 'chomp; my $f = $_; $f =~ /\.bak/ or slurp($f) =~ /$old_text/ and print "  $f\n"' || true)
 [ -z "$mentions" ] || say "These files mention the old path in their text. Check them by hand:" "$mentions"
