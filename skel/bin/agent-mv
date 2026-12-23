@@ -10,7 +10,8 @@ usage: agent-mv [-n] OLD NEW
 
 Renames the directory OLD to NEW, and moves the sessions, memories, history and
 settings that Claude Code, Codex and oh-my-pi keep for it and its
-subdirectories. If OLD has already been moved to NEW, moves only the latter.
+subdirectories. The git worktrees of a repository move with it: one beside it,
+such as OLD.topic, becomes NEW.topic. If OLD has already been moved to NEW, moves only the latter.
 
   -n  show what would change, and change nothing
   -h  show this help
@@ -23,6 +24,22 @@ die() {
 }
 say() { printf '%s\n' "$@"; }
 warn() { printf 'warning: %s\n' "$*" >&2; }
+
+bold=''
+unbold=''
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+    bold=$'\033[1m' unbold=$'\033[0m'
+fi
+# Each step prints its title, what it did, and that it is done. A step that
+# fails ends the script first. A dry run has done nothing, so it does not say so.
+begin() {
+    step=$1
+    say "$bold$step$unbold"
+}
+finish() {
+    [ -n "$DRY" ] || say "$step done."
+    say ''
+}
 
 DRY=
 while getopts nh opt; do
@@ -105,26 +122,70 @@ for link in /* "$HOME"/*; do
         esac
     fi
 done
-export OLD NEW OLDS DRY
+
+# A worktree beside the repository, such as OLD.topic, moves to NEW.topic. Each
+# line is what such a name adds to OLD. The first is empty, for OLD itself.
+SUFFIXES=
+repo=$NEW
+[ ! -d "$OLD" ] || repo=$OLD
+: > "$WORK/worktrees"
+if [ -e "$repo/.git" ]; then
+    git -C "$repo" worktree list --porcelain 2> /dev/null | sed -n 's/^worktree //p' > "$WORK/listed" || true
+    while IFS= read -r tree; do
+        [ -d "$tree" ] || continue
+        tree=$(resolve "$tree")
+        moved=$tree
+        case $tree in
+            "$OLD" | "$OLD"/*) moved=$NEW${tree#"$OLD"} ;;
+            "$NEW" | "$NEW"/*) ;;
+            # Moving one linked worktree leaves the rest of its repository alone.
+            "$OLD"*)
+                if [ -d "$repo/.git" ]; then
+                    moved=$NEW${tree#"$OLD"}
+                    [ ! -e "$moved" ] || die "both directories exist: $tree and $moved"
+                    SUFFIXES=$SUFFIXES$'\n'${tree#"$OLD"}
+                fi
+                ;;
+            # An interrupted run can have moved the worktree but not its records.
+            "$NEW"*)
+                [ "$repo" = "$OLD" ] || [ -e "$OLD${tree#"$NEW"}" ] || SUFFIXES=$SUFFIXES$'\n'${tree#"$NEW"}
+                ;;
+        esac
+        printf '%s\t%s\n' "$tree" "$moved" >> "$WORK/worktrees"
+    done < "$WORK/listed"
+fi
+export OLD NEW OLDS SUFFIXES DRY
+
+# old_paths: every spelling of OLD and of the worktrees that move with it
+old_paths() {
+    local o suffix
+    while IFS= read -r o; do
+        while IFS= read -r suffix; do printf '%s\n' "$o$suffix"; done <<< "$SUFFIXES"
+    done <<< "$OLDS"
+}
 
 # ---------------------------------------------------------------- helpers
 
-# Shared by the perl programs. $old matches every spelling of OLD, and $new_js
-# and $old_js are the same inside a JSON string.
+# Shared by the perl programs. $old matches every spelling of OLD where a path
+# to it, to a worktree beside it, or to something below them begins. Replacing
+# the match with $new keeps the rest. $old_js and $new_js are the same inside a
+# JSON string, and $old_text is for prose.
 cat > "$WORK/AgentMv.pm" << 'EOF'
 package AgentMv;
 use strict;
 use warnings;
 use Cwd 'abs_path';
 use Exporter 'import';
-our @EXPORT = qw($old $old_js $new $new_js slurp replace);
+our @EXPORT = qw($old $old_js $old_text $new $new_js slurp replace);
 our $new = $ENV{NEW};
 my @olds = sort { length $b <=> length $a } split /\n/, $ENV{OLDS};
-our $old = join '|', map { quotemeta } @olds;
-my @js = ($new, @olds);
-s/(["\\])/\\$1/g for @js;
-our $new_js = shift @js;
-our $old_js = join '|', map { quotemeta } @js;
+my @suffixes = ('', grep { length } split /\n/, $ENV{SUFFIXES});
+sub any { return '(?:' . join('|', map { quotemeta } @_) . ')' }
+sub js { return map { s/(["\\])/\\$1/gr } @_ }
+our ($new_js) = js($new);
+our $old = any(@olds) . '(?=' . any(@suffixes) . '(?:/|\z))';
+our $old_js = any(js(@olds)) . '(?=' . any(js(@suffixes)) . '["/])';
+our $old_text = any(@olds) . any(@suffixes) . '(?![\w.-])';
 
 sub slurp {
     open my $fh, '<:raw', $_[0] or die "$_[0]: $!\n";
@@ -164,7 +225,7 @@ for my $file (@files) {
     for my $try (1 .. 5) {
         my $text = slurp($file);
         my $size = length $text;
-        $text =~ s/(?<!\\)"($keys)"(\s*:\s*)"(?:$old_js)(?=["\/])/"$1"$2"$new_js/g or last;
+        $text =~ s/(?<!\\)"($keys)"(\s*:\s*)"$old_js/"$1"$2"$new_js/g or last;
         if ($ENV{DRY} || replace($file, $text, $size)) { print "$file\n"; last }
         warn "warning: $file keeps changing, left alone\n" if $try == 5;
     }
@@ -249,33 +310,34 @@ sql_update() {
 
 # sql_paths <db> <table> <column> [prefix]: the column holds a path
 sql_paths() {
-    local c="\"$3\"" pre=${4:-} o cases='' where=0
+    local c="\"$3\"" pre=${4:-} o new cases='' where=0
     while IFS= read -r o; do
+        new=$(quote "$pre$(printf '%s\n' "$o" | mapped | cut -f2)")
         o=$(quote "$pre$o")
-        cases="$cases WHEN $c = $o OR substr($c, 1, length($o) + 1) = $o || '/' THEN $(quote "$pre$NEW") || substr($c, length($o) + 1)"
+        cases="$cases WHEN $c = $o OR substr($c, 1, length($o) + 1) = $o || '/' THEN $new || substr($c, length($o) + 1)"
         where="$where OR $c = $o OR substr($c, 1, length($o) + 1) = $o || '/'"
-    done <<< "$OLDS"
+    done < <(old_paths)
     sql_update "$1" "$2" "$3" "CASE $cases END" "($where)"
 }
 
 # sql_json <db> <table> <column> [condition]: the column holds JSON with paths
 sql_json() {
     local c="\"$3\"" value="\"$3\"" where=0 o n end
-    n=$(json_text "$NEW")
     while IFS= read -r o; do
+        n=$(json_text "$(printf '%s\n' "$o" | mapped | cut -f2)")
         o=$(json_text "$o")
         for end in '"' /; do
             value="replace($value, $(quote "\"$o$end"), $(quote "\"$n$end"))"
             where="$where OR instr($c, $(quote "\"$o$end")) > 0"
         done
-    done <<< "$OLDS"
+    done < <(old_paths)
     sql_update "$1" "$2" "$3" "$value" "($where) AND ${4:-1}"
 }
 
 # mapped: reads paths, prints "path<TAB>moved path", with an empty second field
 # for a path outside OLD.
 mapped() {
-    pl -ne 'chomp; my $p = $_; my $m = s/^(?:$old)(?=\/|\z)/$new/ ? $_ : ""; print "$p\t$m\n"'
+    pl -ne 'chomp; my $p = $_; my $m = s/^$old/$new/ ? $_ : ""; print "$p\t$m\n"'
 }
 
 # --------------------------------------------------------------- live agents
@@ -283,7 +345,7 @@ mapped() {
 busy=$(lsof -a -d cwd -c claude -c codex -c omp -Fpn 2> /dev/null | pl -ne '
     chomp;
     if (/^p(\d+)/) { $pid = $1 }
-    elsif (/^n((?:$old|\Q$new\E)(?:\/.*)?)$/) { print "  pid $pid in $1\n" }' || true)
+    elsif (/^n($old.*|\Q$new\E(?:\/.*)?)$/) { print "  pid $pid in $1\n" }' || true)
 if [ -n "$busy" ]; then
     say "Agents are running in the directory:" "$busy" >&2
     [ -n "$DRY" ] || die "quit them first"
@@ -298,32 +360,39 @@ for f in "$CLAUDE"/sessions/*.json; do
     [ -z "$pid" ] || ! kill -0 "$pid" 2> /dev/null || jq -r '.sessionId // empty' "$f" >> "$WORK/live"
 done
 
-say "${DRY:+(dry run) }$OLD -> $NEW"
+say "${DRY:+(dry run) }$OLD -> $NEW" ''
+begin Directory
 
 # ------------------------------------------------------------ the directory
 
-if [ -d "$OLD" ] && [ -n "$DRY" ]; then
-    say "  directory: to move"
-elif [ -d "$OLD" ]; then
-    # Git worktrees and their repository refer to each other by absolute path.
-    git -C "$OLD" worktree list --porcelain 2> /dev/null | sed -n 's/^worktree //p' |
-        mapped | awk -F '\t' '{ print ($2 == "" ? $1 : $2) }' > "$WORK/worktrees" || true
-    mv "$OLD" "$NEW"
-    say "  directory: moved"
-    if [ "$(wc -l < "$WORK/worktrees")" -gt 1 ]; then
-        trees=()
-        while IFS= read -r tree; do
-            [ ! -e "$tree/.git" ] || trees+=("$tree")
-        done < "$WORK/worktrees"
-        if git -C "$NEW" worktree repair "${trees[@]}" > /dev/null 2>&1; then
-            say "  git worktrees: repaired"
-        else
-            warn "could not reconnect every git worktree. Run: git -C '$NEW' worktree repair <worktree>..."
-        fi
-    fi
+if [ ! -d "$OLD" ]; then
+    say "  already moved"
+elif [ -n "$DRY" ]; then
+    say "  to move"
 else
-    say "  directory: already moved"
+    mv "$OLD" "$NEW"
+    say "  moved"
 fi
+while IFS= read -r suffix; do
+    [ -n "$suffix" ] && [ -d "$OLD$suffix" ] || continue
+    [ -n "$DRY" ] || mv "$OLD$suffix" "$NEW$suffix"
+    say "  worktree: $OLD$suffix -> $NEW$suffix"
+done <<< "$SUFFIXES"
+trees=()
+while IFS=$'\t' read -r tree moved; do
+    trees+=("$moved")
+    [ "$tree" != "$moved" ] || [ "${tree#"$NEW"}" != "$tree" ] || say "  worktree: stays at $tree"
+done < "$WORK/worktrees"
+if [ -z "$DRY" ] && [ "${#trees[@]}" -gt 1 ]; then
+    # Worktrees and their repository refer to each other by absolute path.
+    if git -C "$NEW" worktree repair "${trees[@]}" > /dev/null 2>&1; then
+        say "  git worktrees: connected"
+    else
+        warn "could not reconnect every git worktree. Run: git -C '$NEW' worktree repair <worktree>..."
+    fi
+fi
+
+finish
 
 # -------------------------------------------------------------- Claude Code
 
@@ -336,7 +405,7 @@ sha16() { printf '%s' "$1" | shasum -a 256 | cut -c1-16; }
 
 move_claude() {
     local projects=$CLAUDE/projects path new s n dir file cwd known shared
-    say "Claude Code"
+    begin "Claude Code"
 
     # Every directory each top-level transcript was in: file<TAB>cwd
     find "$projects" -mindepth 2 -maxdepth 2 -name '*.jsonl' -print0 2> /dev/null |
@@ -347,7 +416,7 @@ move_claude() {
             }' /dev/null > "$WORK/claude.cwds"
 
     {
-        printf '%s\n' "$OLDS"
+        old_paths
         cut -f2 "$WORK/claude.cwds"
         [ ! -f "$CLAUDE_JSON" ] || jq -r '.projects // {} | keys[]' "$CLAUDE_JSON"
         [ ! -f "$CLAUDE/history.jsonl" ] || jq -rR 'fromjson? | .project // empty' "$CLAUDE/history.jsonl"
@@ -441,7 +510,7 @@ move_claude() {
 
     find "$projects" -type f \( -name '*.jsonl' -o -name '*.jsonl.record' -o -name '*.json' \) -print0 2> /dev/null |
         pl -0 -ne 'BEGIN { open my $l, "<", shift; local $/ = "\n"; chomp(@l = <$l>); $re = join "|", map { quotemeta } @l }
-            if (length $re && /$re/) { chomp; $skipped++ if slurp($_) =~ /(?<!\\)"cwd":"(?:$old_js)["\/]/ } else { print }
+            if (length $re && /$re/) { chomp; $skipped++ if slurp($_) =~ /(?<!\\)"cwd":"$old_js/ } else { print }
             END { warn "warning: left $skipped file(s) of running Claude sessions as they are. Run this again after they exit.\n" if $skipped }' "$WORK/live" | rewrite_fields transcripts
     [ ! -f "$CLAUDE/history.jsonl" ] || printf '%s\0' "$CLAUDE/history.jsonl" | rewrite_fields "prompt history"
 
@@ -464,10 +533,10 @@ move_claude() {
     [ -f "$CLAUDE_JSON" ] || return 0
     # Settings already saved for NEW win over the ones moved there.
     file=$CLAUDE_JSON
-    jq --indent 2 --arg new "$NEW" --rawfile olds <(printf '%s' "$OLDS") '
-        ($olds | split("\n")) as $olds
+    jq --indent 2 --rawfile olds <(old_paths) --rawfile news <(old_paths | mapped | cut -f2) '
+        [[($olds | split("\n")), ($news | split("\n"))] | transpose[] | select(.[0] != "")] as $pairs
         | def mv: . as $p
-            | first($olds[] | . as $o | select($p == $o or ($p | startswith($o + "/"))) | $new + $p[($o | length):]) // $p;
+            | first($pairs[] | . as [$o, $n] | select($p == $o or ($p | startswith($o + "/"))) | $n + $p[($o | length):]) // $p;
         (if .projects then .projects |= (to_entries
             | reduce (map(select((.key | mv) == .key)) + map(select((.key | mv) != .key)))[] as $e
                 ({}; .[$e.key | mv] = ($e.value + (.[$e.key | mv] // {})))) else . end)
@@ -488,7 +557,7 @@ move_claude() {
 
 move_codex() {
     local db table f base id plain n=0 h
-    say "Codex"
+    begin "Codex"
     if [ -z "$DRY" ] && command -v codex > /dev/null; then
         # The daemon holds thread state in memory and writes it back.
         codex app-server daemon stop > /dev/null 2>&1 && say "  stopped the app-server daemon" || true
@@ -512,8 +581,8 @@ move_codex() {
             my @map;
             while (<$in>) {
                 $a += length;
-                $hits += s/(?<!\\)"cwd":"(?:$old_js)(?=["\/])/"cwd":"$new_js/g || 0;
-                $hits += s/(?<!\\)"(?:$old_js)(?=["\/])/"$new_js/g || 0
+                $hits += s/(?<!\\)"cwd":"$old_js/"cwd":"$new_js/g || 0;
+                $hits += s/(?<!\\)"$old_js/"$new_js/g || 0
                     if substr($_, 0, 200) =~ /"type":"(?:session_meta|turn_context)"/;
                 $b += length;
                 $text .= $_;
@@ -580,7 +649,7 @@ move_codex() {
             my $hits = 0;
             for (@lines) {
                 next unless /^\s*\[/;
-                (my $moved = $_) =~ s/"(?:$old_js)(?=["\/])/"$new_js/ or next;
+                (my $moved = $_) =~ s/"$old_js/"$new_js/ or next;
                 if ($have{$moved}++) { warn "warning: config.toml already has $moved"; next }
                 $_ = $moved;
                 $hits++;
@@ -620,7 +689,7 @@ omp_sessions() {
 move_omp() {
     local sessions=$OMP/sessions stats file cwd new physical from to stem db table col setup match
     stats=$(dirname "$OMP")/stats.db
-    say "oh-my-pi"
+    begin "oh-my-pi"
 
     # The directory in each session's header: file<TAB>cwd
     find "$sessions" -mindepth 2 -maxdepth 2 -name '*.jsonl' -print0 2> /dev/null |
@@ -665,7 +734,7 @@ move_omp() {
     [ ! -s "$WORK/omp.moves" ] || say "  sessions: $(($(wc -l < "$WORK/omp.moves"))) session(s)"
 
     {
-        printf '%s\n' "$OLDS"
+        old_paths
         cut -f2 "$WORK/omp.cwds"
         [ ! -f "$OMP/agent.db" ] || sqlite3 -cmd '.timeout 10000' "$OMP/agent.db" 'SELECT DISTINCT cwd FROM threads'
     } | sort -u | mapped > "$WORK/omp.paths"
@@ -747,7 +816,7 @@ move_omp() {
             my $before = slurp($file);
             my @lines = split /\n/, $before, -1;
             exit if @lines < 2;
-            $lines[0] =~ s/^(?:$old)(?=\/|\z)/$new/;
+            $lines[0] =~ s/^$old/$new/;
             (my $stem = $lines[1]) =~ s/\.jsonl\z//;
             $lines[1] = "$to{$stem}.jsonl" if $to{$stem};
             my $after = join "\n", @lines;
@@ -755,15 +824,24 @@ move_omp() {
     done
 }
 
-[ ! -d "$CLAUDE/projects" ] || move_claude
-[ ! -d "$CODEX" ] || move_codex
-[ ! -d "$OMP/sessions" ] || move_omp
+if [ -d "$CLAUDE/projects" ]; then
+    move_claude
+    finish
+fi
+if [ -d "$CODEX" ]; then
+    move_codex
+    finish
+fi
+if [ -d "$OMP/sessions" ]; then
+    move_omp
+    finish
+fi
 
 # Settings and memories are prose or hand-written rules, so they are listed
 # instead of edited.
 mentions=$(find "$CLAUDE"/settings*.json "$CLAUDE"/projects/*/memory "$CODEX"/{config.toml,hooks.json,rules,memories} \
     "$OMP"/{config.yml,mcp.json} "$OMP"/memories/--* {"$OLD","$NEW"}/.{claude,codex,omp} \
     -type f \( -name '*.json' -o -name '*.md' -o -name '*.toml' -o -name '*.yml' -o -name '*.rules' \) -print0 2> /dev/null |
-    pl -0 -ne 'chomp; my $f = $_; $f =~ /\.bak/ or slurp($f) =~ /(?:$old)(?![\w.-])/ and print "  $f\n"' || true)
+    pl -0 -ne 'chomp; my $f = $_; $f =~ /\.bak/ or slurp($f) =~ /$old_text/ and print "  $f\n"' || true)
 [ -z "$mentions" ] || say "These files mention the old path in their text. Check them by hand:" "$mentions"
 [ ! -d "$BACKUP" ] || say "Databases and settings were backed up to $BACKUP"
