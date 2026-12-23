@@ -1,0 +1,735 @@
+#!/usr/bin/env bash
+# Re-homes the Claude Code, Codex and oh-my-pi state of a directory, and of
+# everything below it, after (or before) the directory itself is moved.
+# Runs on the bash 3.2 that macOS ships.
+set -euo pipefail
+
+usage() {
+    cat << 'EOF'
+usage: agent-mv [-n] OLD NEW
+
+Moves the sessions, memories, history and settings that Claude Code, Codex and
+oh-my-pi keep for OLD and its subdirectories to NEW. Does not move OLD itself.
+
+  -n  show what would change, and change nothing
+  -h  show this help
+EOF
+}
+
+die() {
+    echo "agent-mv: $*" >&2
+    exit 1
+}
+say() { printf '%s\n' "$@"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+
+DRY=
+while getopts nh opt; do
+    case $opt in
+        n) DRY=1 ;;
+        h)
+            usage
+            exit 0
+            ;;
+        *)
+            usage >&2
+            exit 2
+            ;;
+    esac
+done
+shift $((OPTIND - 1))
+[ $# -eq 2 ] || {
+    usage >&2
+    exit 2
+}
+
+for cmd in jq perl sqlite3 lsof; do
+    command -v "$cmd" > /dev/null || die "$cmd is required"
+done
+
+# resolve <path>: absolute path without symlinks. The end of it may not exist.
+resolve() {
+    local p=$1 rest=
+    case $p in
+        '' | *[[:cntrl:]]*) die "unusable path: '$p'" ;;
+        /*) ;;
+        *) p=$PWD/$p ;;
+    esac
+    while [ "$p" != / ] && [ "${p%/}" != "$p" ]; do p=${p%/}; done
+    while [ ! -d "$p" ]; do
+        case ${p##*/} in .. | .) die "cannot resolve $1" ;; esac
+        rest=/${p##*/}$rest
+        p=${p%/*}
+        p=${p:-/}
+    done
+    p=$(cd "$p" && pwd -P)
+    printf '%s%s' "${p%/}" "$rest"
+}
+
+OLD=$(resolve "$1")
+NEW=$(resolve "$2")
+[ -n "$OLD" ] && [ -n "$NEW" ] || die "refusing to move /"
+[ "$OLD" != "$NEW" ] || die "OLD and NEW are the same directory: $OLD"
+case $NEW in
+    # A second run would match its own output, so an interrupted run could not
+    # be repeated.
+    "$OLD"/*) die "NEW is inside OLD. Use two moves, through a path outside OLD." ;;
+esac
+
+CLAUDE=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+CLAUDE_JSON=${CLAUDE_CONFIG_DIR:-$HOME}/.claude.json
+CODEX=${CODEX_HOME:-$HOME/.codex}
+OMP=${PI_CODING_AGENT_DIR:-$HOME/.omp/agent}
+
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+BACKUP=${XDG_STATE_HOME:-$HOME/.local/state}/agent-mv/$(date +%Y%m%d-%H%M%S)-$$
+
+# The tools record whichever spelling of a path they were started with, so a
+# directory reached through a symlink, such as ~/repos, has more than one.
+OLDS=$OLD
+for link in /* "$HOME"/*; do
+    if [ -L "$link" ] && [ -d "$link" ]; then
+        target=$(cd "$link" 2> /dev/null && pwd -P) || continue
+        case $OLD in
+            "$target" | "$target"/*) [ "$target" = / ] || OLDS="$OLDS"$'\n'"$link${OLD#"$target"}" ;;
+        esac
+    fi
+done
+export OLD NEW OLDS DRY
+
+# ---------------------------------------------------------------- helpers
+
+# Shared by the perl programs. $old matches every spelling of OLD, and $new_js
+# and $old_js are the same inside a JSON string.
+cat > "$WORK/AgentMv.pm" << 'EOF'
+package AgentMv;
+use strict;
+use warnings;
+use Cwd 'abs_path';
+use Exporter 'import';
+our @EXPORT = qw($old $old_js $new $new_js slurp replace);
+our $new = $ENV{NEW};
+my @olds = sort { length $b <=> length $a } split /\n/, $ENV{OLDS};
+our $old = join '|', map { quotemeta } @olds;
+my @js = ($new, @olds);
+s/(["\\])/\\$1/g for @js;
+our $new_js = shift @js;
+our $old_js = join '|', map { quotemeta } @js;
+
+sub slurp {
+    open my $fh, '<:raw', $_[0] or die "$_[0]: $!\n";
+    local $/;
+    my $text = <$fh>;
+    return defined $text ? $text : '';
+}
+
+# Replaces a file in one step and keeps its mode and times, because the session
+# pickers sort by modification time. Returns false if the file has grown since
+# it was read, so that a line appended by a running agent is not lost.
+sub replace {
+    my ($file, $text, $size_read) = @_;
+    $file = abs_path($file);
+    my $tmp = "$file.agent-mv.$$";
+    my @st = stat $file or die "$file: $!\n";
+    open my $fh, '>:raw', $tmp or die "$tmp: $!\n";
+    chmod $st[2] & 07777, $tmp;
+    print {$fh} $text and close $fh or die "$tmp: $!\n";
+    utime $st[8], $st[9], $tmp;
+    if (-s $file != $size_read) { unlink $tmp; return 0 }
+    rename $tmp, $file or die "$file: $!\n";
+    return 1;
+}
+1;
+EOF
+
+pl() { perl -I"$WORK" -MAgentMv "$@"; }
+
+# Reads NUL-separated files and rewrites the fields that name a working
+# directory. Conversation text stays as it was written. Prints changed files.
+cat > "$WORK/fields.pl" << 'EOF'
+my $keys = 'cwd|live_cwd|relocatedCwd|originalCwd|worktreePath|project|projectPath|originalPath';
+local $/ = "\0";
+chomp(my @files = <STDIN>);
+for my $file (@files) {
+    for my $try (1 .. 5) {
+        my $text = slurp($file);
+        my $size = length $text;
+        $text =~ s/(?<!\\)"($keys)"(\s*:\s*)"(?:$old_js)(?=["\/])/"$1"$2"$new_js/g or last;
+        if ($ENV{DRY} || replace($file, $text, $size)) { print "$file\n"; last }
+        warn "warning: $file keeps changing, left alone\n" if $try == 5;
+    }
+}
+EOF
+
+# rewrite_fields <label>: NUL-separated file names on stdin
+rewrite_fields() {
+    local n
+    n=$(pl "$WORK/fields.pl" | wc -l)
+    [ "$n" -eq 0 ] || say "  $1: $((n)) file(s)"
+}
+
+# move_into <src> <dst>: renames, or merges into an existing directory. An entry
+# that exists on both sides stays in src.
+move_into() {
+    local src=$1 dst=$2 entry name
+    if [ -n "$DRY" ]; then
+        say "  move $src -> $dst"
+        return
+    fi
+    if [ ! -e "$dst" ]; then
+        mkdir -p "$(dirname "$dst")"
+        mv "$src" "$dst"
+        say "  moved $src -> $dst"
+        return
+    fi
+    for entry in "$src"/* "$src"/.[!.]* "$src"/..?*; do
+        [ -e "$entry" ] || [ -L "$entry" ] || continue
+        name=${entry##*/}
+        if [ ! -e "$dst/$name" ]; then
+            mv "$entry" "$dst/$name"
+        elif [ -L "$entry" ] && [ "$(resolve "$entry")" = "$(resolve "$dst/$name")" ]; then
+            rm "$entry"
+        elif [ ! -L "$entry" ] && [ -d "$entry" ] && [ -d "$dst/$name" ]; then
+            move_into "$entry" "$dst/$name"
+        else
+            warn "both exist, merge by hand: $entry and $dst/$name"
+        fi
+    done
+    rmdir "$src" 2> /dev/null || true
+    say "  merged $src into $dst"
+}
+
+# backup <file>: copies a file once per run, before its first change
+backup() {
+    local to=$BACKUP$1
+    [ ! -e "$to" ] || return 0
+    (umask 077 && mkdir -p "$(dirname "$to")")
+    case $1 in
+        *.db | *.sqlite) sqlite3 -cmd '.timeout 10000' "$1" ".backup '${to//\'/\'\'}'" ;;
+        *) cp -p "$1" "$to" ;;
+    esac
+}
+
+quote() { printf "'%s'" "${1//\'/\'\'}"; }
+json_text() { printf '%s' "$1" | sed 's/["\\]/\\&/g'; }
+
+# has_column <db> <table> <column>
+has_column() {
+    [ "$(sqlite3 -cmd '.timeout 10000' "$1" "SELECT count(*) FROM pragma_table_info($(quote "$2")) WHERE name=$(quote "$3")")" = 1 ]
+}
+
+# sql_update <db> <table> <column> <new value> <condition> [setup sql]
+sql_update() {
+    local db=$1 table=$2 col=$3 value=$4 where=$5 setup=${6:-} n
+    [ -f "$db" ] || return 0
+    if ! has_column "$db" "$table" "$col"; then
+        warn "$db has no $table.$col; this version stores it differently"
+        return 0
+    fi
+    n=$(sqlite3 -cmd '.timeout 10000' "$db" "$setup SELECT count(*) FROM \"$table\" WHERE $where;")
+    [ "$n" -gt 0 ] || return 0
+    if [ -z "$DRY" ]; then
+        backup "$db"
+        # OR IGNORE: a row that already exists for NEW wins over the moved one.
+        sqlite3 -cmd '.timeout 10000' "$db" \
+            "$setup UPDATE OR IGNORE \"$table\" SET \"$col\" = $value WHERE $where;"
+    fi
+    say "  ${db##*/}: $table.$col, $n row(s)"
+}
+
+# sql_paths <db> <table> <column> [prefix]: the column holds a path
+sql_paths() {
+    local c="\"$3\"" pre=${4:-} o cases='' where=0
+    while IFS= read -r o; do
+        o=$(quote "$pre$o")
+        cases="$cases WHEN $c = $o OR substr($c, 1, length($o) + 1) = $o || '/' THEN $(quote "$pre$NEW") || substr($c, length($o) + 1)"
+        where="$where OR $c = $o OR substr($c, 1, length($o) + 1) = $o || '/'"
+    done <<< "$OLDS"
+    sql_update "$1" "$2" "$3" "CASE $cases END" "($where)"
+}
+
+# sql_json <db> <table> <column> [condition]: the column holds JSON with paths
+sql_json() {
+    local c="\"$3\"" value="\"$3\"" where=0 o n end
+    n=$(json_text "$NEW")
+    while IFS= read -r o; do
+        o=$(json_text "$o")
+        for end in '"' /; do
+            value="replace($value, $(quote "\"$o$end"), $(quote "\"$n$end"))"
+            where="$where OR instr($c, $(quote "\"$o$end")) > 0"
+        done
+    done <<< "$OLDS"
+    sql_update "$1" "$2" "$3" "$value" "($where) AND ${4:-1}"
+}
+
+# mapped: reads paths, prints "path<TAB>moved path", with an empty second field
+# for a path outside OLD.
+mapped() {
+    pl -ne 'chomp; my $p = $_; my $m = s/^(?:$old)(?=\/|\z)/$new/ ? $_ : ""; print "$p\t$m\n"'
+}
+
+# --------------------------------------------------------------- live agents
+
+busy=$(lsof -a -d cwd -c claude -c codex -c omp -Fpn 2> /dev/null | pl -ne '
+    chomp;
+    if (/^p(\d+)/) { $pid = $1 }
+    elsif (/^n((?:$old|\Q$new\E)(?:\/.*)?)$/) { print "  pid $pid in $1\n" }' || true)
+if [ -n "$busy" ]; then
+    say "Agents are running in the directory:" "$busy" >&2
+    [ -n "$DRY" ] || die "quit them first"
+fi
+
+# Transcripts of running Claude sessions elsewhere can mention OLD. The session
+# has the file open, so replacing it would lose what it writes next.
+: > "$WORK/live"
+for f in "$CLAUDE"/sessions/*.json; do
+    [ -f "$f" ] || continue
+    pid=$(jq -r '.pid // empty' "$f" 2> /dev/null) || continue
+    [ -z "$pid" ] || ! kill -0 "$pid" 2> /dev/null || jq -r '.sessionId // empty' "$f" >> "$WORK/live"
+done
+
+say "${DRY:+(dry run) }$OLD -> $NEW"
+
+# -------------------------------------------------------------- Claude Code
+
+# Claude names a project's folder by replacing every UTF-16 unit outside
+# [a-zA-Z0-9] with a dash.
+slug() {
+    perl -CAO -e '$_ = shift; s/[^\x{0}-\x{FFFF}]/--/g; s/[^a-zA-Z0-9]/-/g; print' "$1"
+}
+sha16() { printf '%s' "$1" | shasum -a 256 | cut -c1-16; }
+
+move_claude() {
+    local projects=$CLAUDE/projects path new s n dir file cwd known shared
+    say "Claude Code"
+
+    # Every directory each top-level transcript was in: file<TAB>cwd
+    find "$projects" -mindepth 2 -maxdepth 2 -name '*.jsonl' -print0 2> /dev/null |
+        xargs -0 perl -ne '
+            while (/(?<!\\)"cwd":"((?:[^"\\]|\\.)*)"/g) {
+                my $c = $1; $c =~ s/\\(["\\\/])/$1/g;
+                print "$ARGV\t$c\n" unless $seen{"$ARGV\t$c"}++;
+            }' /dev/null > "$WORK/claude.cwds"
+
+    {
+        printf '%s\n' "$OLDS"
+        cut -f2 "$WORK/claude.cwds"
+        [ ! -f "$CLAUDE_JSON" ] || jq -r '.projects // {} | keys[]' "$CLAUDE_JSON"
+        [ ! -f "$CLAUDE/history.jsonl" ] || jq -rR 'fromjson? | .project // empty' "$CLAUDE/history.jsonl"
+    } | sort -u | mapped > "$WORK/claude.paths"
+
+    # Different directories can share a folder: /a/b-c and /a/b/c both give
+    # -a-b-c. A folder that a directory outside OLD may also use is split by
+    # session instead of being renamed.
+    awk -F '\t' '$2 == "" { print $1 }' "$WORK/claude.paths" |
+        perl -CS -pe 'chomp; s/[^\x{0}-\x{FFFF}]/--/g; s/[^a-zA-Z0-9]/-/g; $_ .= "\n"' |
+        sort -u > "$WORK/claude.outside"
+
+    : > "$WORK/claude.moved"
+    : > "$WORK/claude.seen"
+    while IFS=$'\t' read -r path new; do
+        [ -n "$new" ] || continue
+        s=$(slug "$path")
+        n=$(slug "$new")
+        echo "$s" >> "$WORK/claude.seen"
+        # Longer names get a hash suffix that this script cannot reproduce.
+        if [ ${#s} -gt 200 ] || [ ${#n} -gt 200 ]; then
+            warn "folder name over 200 characters, move by hand: $path"
+            continue
+        fi
+        dir=$projects/$s.$(sha16 "$path")
+        [ ! -d "$dir" ] || move_into "$dir" "$projects/$n.$(sha16 "$new")"
+        [ "$s" != "$n" ] || continue
+        # A folder can be a link to the folder of another worktree. Links are
+        # renamed once the folders that they point to have moved.
+        if [ -L "$projects/$s" ]; then
+            grep -qxF -e "$s" "$WORK/claude.outside" || printf '%s\t%s\n' "$s" "$n" >> "$WORK/claude.moved"
+            continue
+        fi
+        [ -d "$projects/$s" ] || continue
+        if ! grep -qxF -e "$s" "$WORK/claude.outside"; then
+            # Several directories below OLD can share the folder as well.
+            grep -qxF -e "$s"$'\t'"$n" "$WORK/claude.moved" && continue
+            move_into "$projects/$s" "$projects/$n"
+            printf '%s\t%s\n' "$s" "$n" >> "$WORK/claude.moved"
+            continue
+        fi
+        shared=
+        while IFS=$'\t' read -r file cwd; do
+            [ "$cwd" = "$path" ] && [ "${file%/*}" = "$projects/$s" ] && [ -f "$file" ] || continue
+            shared=1
+            known=${file##*/}
+            if [ -e "$projects/$n/$known" ]; then
+                warn "both exist, left alone: $file"
+            elif [ -n "$DRY" ]; then
+                say "  move session $file -> $projects/$n/"
+            else
+                mkdir -p "$projects/$n"
+                mv "$file" "$projects/$n/$known"
+                [ ! -d "${file%.jsonl}" ] || move_into "${file%.jsonl}" "$projects/$n/${known%.jsonl}"
+                say "  moved session $file -> $projects/$n/"
+            fi
+        done < "$WORK/claude.cwds"
+        if [ -n "$shared" ] || [ "$path" = "$OLD" ]; then
+            warn "$projects/$s also belongs to a directory outside OLD. Sessions were split; check its memory folder by hand."
+        fi
+    done < "$WORK/claude.paths"
+
+    # Worktrees of one repository can share a project folder, or only its memory
+    # folder, through links.
+    pl -e '
+        my ($map, $projects) = @ARGV;
+        my %to = map { chomp; split /\t/ } split /^/, slurp($map);
+        opendir my $d, $projects or die "$projects: $!\n";
+        for my $folder (sort grep { !/^\.\.?$/ } readdir $d) {
+            for my $link ("$projects/$folder", "$projects/$folder/memory") {
+                next unless -l $link;
+                my $target = readlink $link;
+                my $new_target = join "/", map { $to{$_} || $_ } split m{/}, $target, -1;
+                my $name = $link eq "$projects/$folder" ? "$projects/" . ($to{$folder} || $folder) : $link;
+                next if $new_target eq $target && $name eq $link;
+                if ($name ne $link && (-e $name || -l $name)) { warn "warning: both exist, left alone: $link\n"; next }
+                print "  link $link -> $name\n";
+                next if $ENV{DRY};
+                symlink $new_target, "$name.agent-mv" or die "$name: $!\n";
+                rename "$name.agent-mv", $name or die "$name: $!\n";
+                unlink $link if $name ne $link;
+                last if $link eq "$projects/$folder";
+            }
+        }' "$WORK/claude.moved" "$projects"
+
+    for dir in "$projects/$(slug "$OLD")"-*/; do
+        s=$(basename "$dir")
+        [ -d "$dir" ] && ! grep -qxF -e "$s" -e "${s%.*}" "$WORK/claude.seen" "$WORK/claude.outside" > /dev/null || continue
+        warn "cannot tell which directory this folder is for, left alone: $dir"
+    done
+
+    find "$projects" -type f \( -name '*.jsonl' -o -name '*.jsonl.record' -o -name '*.json' \) -print0 2> /dev/null |
+        perl -0 -ne 'BEGIN { open my $l, "<", shift; local $/ = "\n"; chomp(@l = <$l>); $re = join "|", map { quotemeta } @l }
+            if (length $re && /$re/) { $skipped++ } else { print }
+            END { warn "warning: left $skipped file(s) of running Claude sessions unread. Run this again after they exit.\n" if $skipped }' "$WORK/live" | rewrite_fields transcripts
+    [ ! -f "$CLAUDE/history.jsonl" ] || printf '%s\0' "$CLAUDE/history.jsonl" | rewrite_fields "prompt history"
+
+    # Files that refer to project folders by path. Codex keeps a list of the
+    # Claude sessions it has imported, and would import a renamed one again.
+    if [ -z "$DRY" ] && [ -s "$WORK/claude.moved" ]; then
+        for file in "$projects"/*/.session-aliases "$projects"/*/sessions-index.json \
+            "$CODEX/external_agent_session_imports.json"; do
+            [ -f "$file" ] || continue
+            pl -e '
+                my ($map, $file) = @ARGV;
+                my %to = map { chomp; split /\t/ } split /^/, slurp($map);
+                my $text = slurp($file);
+                my $size = length $text;
+                $text =~ s{(/projects/)([^/"\s]+)(?=["/\s]|\z)}{$1 . ($to{$2} || $2)}ge;
+                replace($file, $text, $size) if $text ne slurp($file);' "$WORK/claude.moved" "$file"
+        done
+    fi
+
+    [ -f "$CLAUDE_JSON" ] || return 0
+    # Settings already saved for NEW win over the ones moved there.
+    file=$CLAUDE_JSON
+    jq --indent 2 --arg new "$NEW" --rawfile olds <(printf '%s' "$OLDS") '
+        ($olds | split("\n")) as $olds
+        | def mv: . as $p
+            | first($olds[] | . as $o | select($p == $o or ($p | startswith($o + "/"))) | $new + $p[($o | length):]) // $p;
+        (if .projects then .projects |= (to_entries
+            | reduce (map(select((.key | mv) == .key)) + map(select((.key | mv) != .key)))[] as $e
+                ({}; .[$e.key | mv] = ($e.value + (.[$e.key | mv] // {})))) else . end)
+        | (if .githubRepoPaths then .githubRepoPaths |= map_values(
+            if type == "array" then reduce (.[] | mv) as $p ([]; if index([$p]) then . else . + [$p] end) else . end)
+            else . end)' "$file" > "$WORK/claude.json"
+    if ! jq -e --slurpfile b "$WORK/claude.json" '. == $b[0]' "$file" > /dev/null; then
+        if [ -z "$DRY" ]; then
+            backup "$file"
+            pl -e 'my ($file, $from) = @ARGV; replace($file, slurp($from), -s $file) or die "$file changed, run again\n"' \
+                "$file" "$WORK/claude.json"
+        fi
+        say "  .claude.json: project settings"
+    fi
+}
+
+# -------------------------------------------------------------------- Codex
+
+move_codex() {
+    local db table f base id plain n=0 h
+    say "Codex"
+    if [ -z "$DRY" ] && command -v codex > /dev/null; then
+        # The daemon holds thread state in memory and writes it back.
+        codex app-server daemon stop > /dev/null 2>&1 && say "  stopped the app-server daemon" || true
+    fi
+
+    # Codex corrects its database from the rollout files, so both must change.
+    # Its history index stores byte offsets into the uncompressed rollouts, and
+    # those move with the length of the path.
+    while IFS= read -r -d '' f; do
+        plain=$f
+        if [ "${f%.zst}" != "$f" ]; then
+            command -v zstd > /dev/null || die "zstd is required to read $f"
+            plain=$WORK/rollout
+            zstd -dcq "$f" > "$plain"
+        fi
+        : > "$WORK/offsets"
+        pl -e '
+            my ($from, $to, $offsets) = @ARGV;
+            open my $in, "<:raw", $from or die "$from: $!\n";
+            my ($a, $b, $hits, $text) = (0, 0, 0, "");
+            my @map;
+            while (<$in>) {
+                $a += length;
+                $hits += s/(?<!\\)"cwd":"(?:$old_js)(?=["\/])/"cwd":"$new_js/g || 0;
+                $hits += s/(?<!\\)"(?:$old_js)(?=["\/])/"$new_js/g || 0
+                    if substr($_, 0, 200) =~ /"type":"(?:session_meta|turn_context)"/;
+                $b += length;
+                $text .= $_;
+                push @map, "($a," . ($b - $a) . ")";
+            }
+            exit unless $hits;
+            open my $out, ">:raw", $to or die "$to: $!\n";
+            print {$out} $text and close $out or die "$to: $!\n";
+            open my $o, ">", $offsets or die "$offsets: $!\n";
+            print {$o} "INSERT INTO moved VALUES $_;\n" for @map;
+            close $o or die;' "$plain" "$WORK/rewritten" "$WORK/offsets"
+        [ -s "$WORK/offsets" ] || continue
+        n=$((n + 1))
+        [ -z "$DRY" ] || continue
+        if [ "$plain" != "$f" ]; then
+            zstd -qf "$WORK/rewritten" -o "$f.agent-mv"
+        else
+            cp "$WORK/rewritten" "$f.agent-mv"
+        fi
+        chmod "$(perl -e 'printf "%o", (stat shift)[2] & 07777' "$f")" "$f.agent-mv"
+        touch -r "$f" "$f.agent-mv"
+        base=${f##*/}
+        base=${base%.zst}
+        base=${base%.jsonl}
+        id=${base: -36}
+        for h in "$CODEX"/thread_history_*.sqlite; do
+            [ -f "$h" ] || continue
+            backup "$h"
+            {
+                echo 'BEGIN IMMEDIATE; CREATE TEMP TABLE moved(at INTEGER PRIMARY KEY, delta INTEGER);'
+                cat "$WORK/offsets"
+                for table in thread_turns.rollout_byte_offset thread_turns.rollout_end_byte_offset \
+                    thread_history_projection_state.next_rollout_byte_offset \
+                    thread_history_projection_state.items_revision_byte_offset; do
+                    has_column "$h" "${table%.*}" "${table#*.}" || continue
+                    echo "UPDATE ${table%.*} SET ${table#*.} = ${table#*.} + coalesce((SELECT delta FROM moved
+                        WHERE at <= ${table#*.} ORDER BY at DESC LIMIT 1), 0) WHERE thread_id = $(quote "$id");"
+                done
+                echo 'COMMIT;'
+            } | sqlite3 -bail -cmd '.timeout 10000' "$h"
+        done
+        mv "$f.agent-mv" "$f"
+    done < <(find "$CODEX/sessions" "$CODEX/archived_sessions" -type f \
+        \( -name '*.jsonl' -o -name '*.jsonl.zst' \) -print0 2> /dev/null)
+    [ "$n" -eq 0 ] || say "  rollouts: $n file(s)"
+
+    for db in "$CODEX"/state_*.sqlite; do
+        sql_paths "$db" threads cwd
+        sql_json "$db" threads sandbox_policy
+        sql_paths "$db" project_roots path
+        sql_paths "$db" thread_attachments identity_key
+        sql_json "$db" thread_attachments payload
+    done
+    sql_paths "$CODEX/sqlite/codex.db" local_thread_catalog cwd
+    sql_json "$CODEX/.codex-global-state.sqlite" settings value "key <> 'prompt-history'"
+
+    if [ -f "$CODEX/config.toml" ]; then
+        # TOML rejects a table that is defined twice, so a table that already
+        # exists for NEW keeps the moved one from being renamed.
+        pl -e '
+            my ($file, $to) = @ARGV;
+            my @lines = split /^/, slurp($file);
+            my %have = map { $_ => 1 } grep { /^\s*\[/ } @lines;
+            my $hits = 0;
+            for (@lines) {
+                next unless /^\s*\[/;
+                (my $moved = $_) =~ s/"(?:$old_js)(?=["\/])/"$new_js/ or next;
+                if ($have{$moved}++) { warn "warning: config.toml already has $moved"; next }
+                $_ = $moved;
+                $hits++;
+            }
+            exit unless $hits;
+            open my $out, ">:raw", $to or die;
+            print {$out} @lines;' "$CODEX/config.toml" "$WORK/config.toml"
+        if [ -f "$WORK/config.toml" ]; then
+            if [ -z "$DRY" ]; then
+                backup "$CODEX/config.toml"
+                pl -e 'my ($f, $t) = @ARGV; replace($f, slurp($t), -s $f)' "$CODEX/config.toml" "$WORK/config.toml"
+            fi
+            say "  config.toml: per-directory tables"
+        fi
+    fi
+}
+
+# ---------------------------------------------------------------- oh-my-pi
+
+# omp names a memory folder after the whole path, and a session folder after
+# the path relative to the home or temporary directory when it is inside one.
+omp_abs() { printf -- '--%s--' "$(printf '%s' "${1#/}" | tr '/\\:' '---')"; }
+omp_sessions() {
+    local tmp home rel=
+    tmp=$(cd "${TMPDIR:-/tmp}" && pwd -P)
+    home=$(cd "$HOME" && pwd -P)
+    case $1 in
+        "$tmp") printf -- '-tmp' ;;
+        "$tmp"/*) rel=-tmp-${1#"$tmp"/} ;;
+        "$home") printf -- '-' ;;
+        "$home"/*) rel=-${1#"$home"/} ;;
+        *) omp_abs "$1" ;;
+    esac
+    [ -z "$rel" ] || printf '%s' "$rel" | tr '/\\:' '---'
+}
+
+move_omp() {
+    local sessions=$OMP/sessions stats file cwd new physical from to stem db table col setup match
+    stats=$(dirname "$OMP")/stats.db
+    say "oh-my-pi"
+
+    # The directory in each session's header: file<TAB>cwd
+    find "$sessions" -mindepth 2 -maxdepth 2 -name '*.jsonl' -print0 2> /dev/null |
+        perl -MJSON::PP -0 -ne '
+            chomp; my $file = $_;
+            open my $fh, "<", $file or next;
+            local $/ = "\n";
+            while (my $line = <$fh>) {
+                last if $. > 10;
+                next unless $line =~ /^\{"type":"session"/;
+                my $h = eval { JSON::PP->new->decode($line) } or last;
+                print "$file\t$h->{cwd}\n" if defined $h->{cwd};
+                last;
+            }
+            close $fh;' > "$WORK/omp.cwds"
+
+    # Folder names are ambiguous here too, so sessions move one at a time.
+    : > "$WORK/omp.moves"
+    while IFS=$'\t' read -r file cwd; do
+        new=$(printf '%s\n' "$cwd" | mapped | cut -f2)
+        [ -n "$new" ] || continue
+        physical=$OLD${new#"$NEW"}
+        from=${file%/*}
+        # A session kept in a folder of the user's choosing stays there.
+        [ "${from##*/}" = "$(omp_sessions "$physical")" ] || continue
+        to=$sessions/$(omp_sessions "$new")
+        [ "$from" != "$to" ] || continue
+        stem=${file##*/}
+        stem=${stem%.jsonl}
+        if [ -e "$to/$stem.jsonl" ]; then
+            warn "both exist, left alone: $file"
+            continue
+        fi
+        printf '%s\t%s\n' "$from/$stem" "$to/$stem" >> "$WORK/omp.moves"
+        if [ -z "$DRY" ]; then
+            mkdir -p "$to"
+            mv "$file" "$to/"
+            [ ! -d "$from/$stem" ] || move_into "$from/$stem" "$to/$stem" > /dev/null
+            rmdir "$from" 2> /dev/null || true
+        fi
+    done < "$WORK/omp.cwds"
+    [ ! -s "$WORK/omp.moves" ] || say "  sessions: $(($(wc -l < "$WORK/omp.moves"))) session(s)"
+
+    {
+        printf '%s\n' "$OLDS"
+        cut -f2 "$WORK/omp.cwds"
+        [ ! -f "$OMP/agent.db" ] || sqlite3 -cmd '.timeout 10000' "$OMP/agent.db" 'SELECT DISTINCT cwd FROM threads'
+    } | sort -u | mapped > "$WORK/omp.paths"
+    while IFS=$'\t' read -r cwd new; do
+        [ -n "$new" ] || printf '%s\n' "$(omp_abs "$cwd")"
+    done < "$WORK/omp.paths" > "$WORK/omp.outside"
+    while IFS=$'\t' read -r cwd new; do
+        [ -n "$new" ] || continue
+        from=$(omp_abs "$cwd")
+        to=$(omp_abs "$new")
+        [ "$from" != "$to" ] && [ -d "$OMP/memories/$from" ] || continue
+        if grep -qxF -e "$from" "$WORK/omp.outside"; then
+            warn "$OMP/memories/$from also belongs to a directory outside OLD, left alone"
+        else
+            move_into "$OMP/memories/$from" "$OMP/memories/$to"
+        fi
+    done < "$WORK/omp.paths"
+
+    find "$sessions" -type f -name '*.jsonl' -print0 2> /dev/null | rewrite_fields transcripts
+
+    # Columns that hold the path of a session file, or of a file beside it
+    if [ -s "$WORK/omp.moves" ]; then
+        setup='CREATE TEMP TABLE moved(o TEXT, n TEXT, f TEXT);'
+        while IFS=$'\t' read -r from to; do
+            match=${to%/*}
+            setup="$setup INSERT INTO moved VALUES ($(quote "$from"), $(quote "$to"), $(quote "${match##*/}"));"
+        done < "$WORK/omp.moves"
+        {
+            printf '%s\t%s\t%s\n' "$OMP/agent.db" threads rollout_path \
+                "$OMP/history.db" composer_prediction_offers session_path \
+                "$OMP/transcripts.db" files path
+            [ ! -f "$stats" ] || sqlite3 -cmd '.timeout 10000' -separator $'\t' "$stats" "
+                SELECT $(quote "$stats"), m.name, 'session_file' FROM sqlite_master m, pragma_table_info(m.name) c
+                WHERE m.type = 'table' AND c.name = 'session_file'"
+        } > "$WORK/omp.columns"
+        while IFS=$'\t' read -r db table col; do
+            [ -f "$db" ] || continue
+            match="substr(\"$table\".\"$col\", 1, length(o)) = o AND substr(\"$table\".\"$col\", length(o) + 1, 1) IN ('.', '/')"
+            if [ "$db" = "$stats" ] && has_column "$db" "$table" folder; then
+                sql_update "$db" "$table" folder "(SELECT f FROM moved WHERE $match)" \
+                    "EXISTS (SELECT 1 FROM moved WHERE $match)" "$setup"
+            fi
+            sql_update "$db" "$table" "$col" "(SELECT n || substr(\"$table\".\"$col\", length(o) + 1) FROM moved WHERE $match)" \
+                "EXISTS (SELECT 1 FROM moved WHERE $match)" "$setup"
+        done < "$WORK/omp.columns"
+        # The rollup has no session column, so only folders that are now empty
+        # can be renamed in it.
+        while IFS=$'\t' read -r from to; do
+            from=${from%/*}
+            to=${to%/*}
+            [ -d "$from" ] || printf '%s\t%s\n' "${from##*/}" "${to##*/}"
+        done < "$WORK/omp.moves" | sort -u > "$WORK/omp.folders"
+        while IFS=$'\t' read -r from to; do
+            sql_update "$stats" message_rollup folder "$(quote "$to")" "folder = $(quote "$from")"
+        done < "$WORK/omp.folders"
+    fi
+
+    sql_paths "$OMP/agent.db" threads cwd
+    sql_paths "$OMP/agent.db" jobs job_key global:
+    sql_paths "$OMP/history.db" history cwd
+    sql_paths "$OMP/history.db" session_recaps cwd
+    sql_paths "$OMP/transcripts.db" files cwd
+    sql_paths "$OMP/cache/composer.db" entries project
+    sql_paths "$stats" spotlight_sessions cwd
+    sql_json "$stats" file_offsets parser_state
+    # A bank's folder is named by a hash, but omp also finds a bank by the
+    # directory that all of its memories record.
+    for db in "$OMP"/memories/mnemopi/banks/*/mnemopi.db; do
+        sql_json "$db" working_memory metadata_json
+        sql_json "$db" episodic_memory metadata_json
+    done
+
+    # The last session of each terminal: its directory, then its session file
+    [ -n "$DRY" ] || for file in "$OMP"/terminal-sessions/*; do
+        [ -f "$file" ] || continue
+        pl -e '
+            my ($moves, $file) = @ARGV;
+            my %to = map { chomp; split /\t/ } split /^/, slurp($moves);
+            my $before = slurp($file);
+            my @lines = split /\n/, $before, -1;
+            exit if @lines < 2;
+            $lines[0] =~ s/^(?:$old)(?=\/|\z)/$new/;
+            (my $stem = $lines[1]) =~ s/\.jsonl\z//;
+            $lines[1] = "$to{$stem}.jsonl" if $to{$stem};
+            my $after = join "\n", @lines;
+            replace($file, $after, length $before) if $after ne $before;' "$WORK/omp.moves" "$file"
+    done
+}
+
+[ ! -d "$CLAUDE/projects" ] || move_claude
+[ ! -d "$CODEX" ] || move_codex
+[ ! -d "$OMP/sessions" ] || move_omp
+
+# Settings and memories are prose or hand-written rules, so they are listed
+# instead of edited.
+mentions=$(find "$CLAUDE"/settings*.json "$CLAUDE"/projects/*/memory "$CODEX"/{config.toml,hooks.json,rules,memories} \
+    "$OMP"/{config.yml,mcp.json} "$OMP"/memories/--* {"$OLD","$NEW"}/.{claude,codex,omp} \
+    -type f \( -name '*.json' -o -name '*.md' -o -name '*.toml' -o -name '*.yml' -o -name '*.rules' \) -print0 2> /dev/null |
+    pl -0 -ne 'chomp; my $f = $_; $f =~ /\.bak/ or slurp($f) =~ /(?:$old)(?![\w.-])/ and print "  $f\n"' || true)
+[ -z "$mentions" ] || say "These files mention the old path in their text. Check them by hand:" "$mentions"
+[ ! -d "$BACKUP" ] || say "Databases and settings were backed up to $BACKUP"

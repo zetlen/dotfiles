@@ -17,6 +17,11 @@ pre-commit:
     # These read files across lib/, os/ and skel/, so they run on every commit.
     antigravity:
       run: bash test/antigravity.test.sh
+    agent-mv:
+      glob:
+        - "skel/bin/agent-mv"
+        - "test/agent-mv.test.sh"
+      run: bash test/agent-mv.test.sh
     agent-skills:
       glob:
         - "lib/agents.sh"
