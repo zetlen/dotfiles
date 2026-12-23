@@ -1,0 +1,7 @@
+# Line tables preserve file and line numbers in backtraces without emitting
+# full local-variable DWARF sections into every worktree's target/ directory.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
