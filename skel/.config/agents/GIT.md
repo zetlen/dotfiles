@@ -4,6 +4,7 @@ How changes move from a working tree to a default branch, and what reaches outsi
 
 ## 10 Issues
 - [issue-titles] When writing issue titles, use the following grammar convention: if the issue is a feature request, use "should" language, and if the issue is a bug, describe the buggy behavior in the present tense. If encountering issues that don't follow this convention, offer to rephrase them.
+- [search-first] Before opening an issue, search the titles, descriptions, and comments of open and closed issues for the same request. It may sit inside a broader issue whose title does not show it. If an issue already covers it, tell me instead of filing a duplicate. If one partly covers it, link it and say so.
 
 ## 20 Repositories and worktrees
 - [bare-layout] Unless I say otherwise, every repository you clone or create is a bare repository with its worktrees beside it:
