@@ -110,7 +110,7 @@ test_settings_fresh_host() {
     fi
     local got expected
     got="$(jq -c '{editorMode, vimInsertFirst, agentMode, enableTerminalSandbox, sl: .statusLine.command, ask: .permissions.ask}' "$live")"
-    expected='{"editorMode":"vim","vimInsertFirst":true,"agentMode":"auto","enableTerminalSandbox":true,"sl":"~/.gemini/antigravity-cli/statusline.sh","ask":["command(aws)","mcp(aws-mcp/*)"]}'
+    expected='{"editorMode":"default","vimInsertFirst":false,"agentMode":"auto","enableTerminalSandbox":true,"sl":"~/.gemini/antigravity-cli/statusline.sh","ask":["command(aws)","mcp(aws-mcp/*)"]}'
     if [ "$got" != "$expected" ]; then
         fail_case "settings merge seeds a fresh host" "want $expected, got $got"
         return
@@ -154,7 +154,7 @@ test_settings_preserves_unmanaged_and_backs_up() {
 {
   "model": "Gemini 4 Argon (High)",
   "trustedWorkspaces": ["/tmp/proj"],
-  "editorMode": "default",
+  "editorMode": "vim",
   "permissions": {
     "allow": ["command(git)"],
     "ask": ["command(git push)", "command(aws)"]
@@ -165,7 +165,7 @@ EOF
         fail_case "settings merge preserves unmanaged keys" "install_antigravity_settings failed"
         return
     fi
-    if [ ! -s "${live}.bak" ] || [ "$(jq -r '.editorMode' "${live}.bak")" != "default" ]; then
+    if [ ! -s "${live}.bak" ] || [ "$(jq -r '.editorMode' "${live}.bak")" != "vim" ]; then
         fail_case "settings merge writes backup before overwriting" "missing or wrong settings.json.bak"
         return
     fi
@@ -175,7 +175,7 @@ EOF
     fi
     local got expected
     got="$(jq -c '{model, trustedWorkspaces, editorMode, allow: .permissions.allow, ask: .permissions.ask}' "$live")"
-    expected='{"model":"Gemini 4 Argon (High)","trustedWorkspaces":["/tmp/proj"],"editorMode":"vim","allow":["command(git)"],"ask":["command(git push)","command(aws)","mcp(aws-mcp/*)"]}'
+    expected='{"model":"Gemini 4 Argon (High)","trustedWorkspaces":["/tmp/proj"],"editorMode":"default","allow":["command(git)"],"ask":["command(git push)","command(aws)","mcp(aws-mcp/*)"]}'
     if [ "$got" != "$expected" ]; then
         fail_case "settings merge preserves unmanaged keys" "want $expected, got $got"
         return

@@ -12,7 +12,7 @@ display:
 tui:
   tight: false
   resizeScrollback: rebuild
-  vimMode: true
+  vimMode: false
   vimModeDisplay: icon
 terminal:
   showProgress: true

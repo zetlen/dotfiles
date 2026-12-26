@@ -7,7 +7,7 @@ model_reasoning_summary: auto
 hide_agent_reasoning: false
 tui:
   theme: monokai-extended
-  vim_mode_default: true
+  vim_mode_default: false
   status_line:
     - model-with-reasoning
     - current-dir
