@@ -561,12 +561,47 @@ test_statusline_git_subdir_clean_and_detached() {
     pass "statusline handles clean git root, subdir coloring, and detached HEAD"
 }
 
+test_statusline_orchestrator_planner_override() {
+    local orch_home="$work/orch-home" settings all_quotas gem_out tp_out payload want
+    settings="$orch_home/.gemini/antigravity-cli/settings.json"
+    mkdir -p "$orch_home/.gemini/antigravity-cli"
+    all_quotas='{"3p-5h":{"remaining_fraction":0.75,"reset_in_seconds":5400},"3p-weekly":{"remaining_fraction":0.14,"reset_in_seconds":176400},"gemini-5h":{"remaining_fraction":0.92,"reset_in_seconds":12060},"gemini-weekly":{"remaining_fraction":0.34,"reset_in_seconds":104460}}'
+    gem_out="$clock 8% $reset 3h21m $calendar 66% $reset 1d5h"
+    tp_out="$clock 25% $reset 1h30m $calendar 86% $reset 2d1h"
+    payload="{\"model\":{\"id\":\"gemini-pro-orchestrator-neon\",\"display_name\":\"Orchestrator (Neon)\"},\"quota\":$all_quotas}"
+
+    printf '{"model":"Orchestrator (Neon)","orchestrator":{"planner":"Claude Opus 5.5 (High)","executor":"Gemini Helium (High)"}}\n' >"$settings"
+    want="${model_prefix}Orchestrator (Claude Opus 5.5) $brain H $tp_out"
+    run_statusline "$payload" "$orch_home" || {
+        fail_case "statusline overrides Orchestrator (Neon) with 3p planner from settings.json" "exited nonzero"
+        return
+    }
+    if [ "$sl_plain" != "$want" ]; then
+        fail_case "statusline overrides Orchestrator (Neon) with 3p planner from settings.json" "want '$want', got '$sl_plain'"
+        return
+    fi
+
+    printf '{"model":"Orchestrator (Neon)","orchestrator":{"planner":"Gemini Carbon (High)","executor":"Gemini Helium (High)"}}\n' >"$settings"
+    want="${model_prefix}Orchestrator (Gemini Carbon) $brain H $gem_out"
+    run_statusline "$payload" "$orch_home" || {
+        fail_case "statusline overrides Orchestrator (Neon) with Gemini planner from settings.json" "exited nonzero"
+        return
+    }
+    if [ "$sl_plain" != "$want" ]; then
+        fail_case "statusline overrides Orchestrator (Neon) with Gemini planner from settings.json" "want '$want', got '$sl_plain'"
+        return
+    fi
+
+    pass "statusline resolves Orchestrator (Neon) planner and quota family from settings.json"
+}
+
 test_statusline_empty_and_malformed
 test_statusline_full_wide_and_git
 test_statusline_narrow_and_modes
 test_statusline_preserves_backslashes
 test_statusline_quota_filtering_by_model
 test_statusline_effort_indicator
+test_statusline_orchestrator_planner_override
 test_statusline_git_subdir_clean_and_detached
 
 exit "$fail"

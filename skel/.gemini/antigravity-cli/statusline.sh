@@ -89,11 +89,38 @@ IFS= read -r -d '' payload || true
 
 [ -n "$payload" ] || exit 0
 
+# agy 1.6.4 reports "Orchestrator (Neon)" in the statusline payload even when another
+# planner is configured, while writing the chosen planner/executor to settings.json.
+orch_planner=""
+settings_file="$HOME/.gemini/antigravity-cli/settings.json"
+case "$payload" in
+    *Orchestrator*|*orchestrator*)
+        if [ -r "$settings_file" ]; then
+            orch_planner="$(jq -r '.orchestrator.planner // "" | if type == "string" then . else "" end' "$settings_file" 2>/dev/null)" || orch_planner=""
+        fi
+        ;;
+esac
+
 # Parse scalar fields and filtered quota buckets in one jq pass; exit silently on malformed JSON.
-parsed="$(jq -r '
-    # Orchestrator names omit "Gemini" (e.g. "Orchestrator (Neon)") while drawing Gemini quotas unless a 3p planner is named.
+parsed="$(jq -r --arg orch_planner "$orch_planner" '
     (
-      [(.model.id // ""), (.model.display_name // "")]
+      if ($orch_planner | length) > 0 and ((.model.id // "") == "gemini-pro-orchestrator-neon" or (.model.display_name // "") == "Orchestrator (Neon)") then
+        {
+          id: "",
+          display_name: ("Orchestrator (" + ($orch_planner | sub(" \\((low|medium|high|xhigh|extra|max)\\)$"; ""; "i")) + ")"),
+          effort: ([try ($orch_planner | capture(" \\((?<e>low|medium|high|xhigh|extra|max)\\)$"; "i").e)] | first)
+        }
+      else
+        {
+          id: (.model.id // ""),
+          display_name: (.model.display_name // ""),
+          effort: null
+        }
+      end
+    ) as $model
+    # Orchestrator names omit "Gemini" (e.g. "Orchestrator (Neon)") while drawing Gemini quotas unless a 3p planner is named.
+    | (
+      [$model.id, $model.display_name]
       | map(select(type == "string" and length > 0))
       | join(" ")
       | ascii_downcase
@@ -107,15 +134,16 @@ parsed="$(jq -r '
     (.vcs.type // ""),
     (.vcs.branch // ""),
     (if (.vcs.dirty | type) == "boolean" then (.vcs.dirty | tostring) else "" end),
-    ((.model.display_name // .model.id // "") | sub(" \\((low|medium|high|xhigh|extra|max)\\)$"; ""; "i")),
+    (($model.display_name | if length > 0 then . else $model.id end) | sub(" \\((low|medium|high|xhigh|extra|max)\\)$"; ""; "i")),
     # Fall back to model name/id suffixes because agy can encode effort there without setting model.effort.
     (
       (
         (if (.model.effort | type) == "string" and (.model.effort | length) > 0 then .model.effort else null end)
         // (if (.effort | type) == "object" and (.effort.level | type) == "string" and (.effort.level | length) > 0 then .effort.level else null end)
         // (if (.effort | type) == "string" and (.effort | length) > 0 then .effort else null end)
-        // ([try ((.model.display_name // .model.id // "") | capture(" \\((?<e>low|medium|high|xhigh|extra|max)\\)$"; "i").e)] | first)
-        // ([try ((.model.id // "") | capture("-(?<e>low|medium|high|xhigh|extra|max)$"; "i").e)] | first)
+        // $model.effort
+        // ([try (($model.display_name | if length > 0 then . else $model.id end) | capture(" \\((?<e>low|medium|high|xhigh|extra|max)\\)$"; "i").e)] | first)
+        // ([try ($model.id | capture("-(?<e>low|medium|high|xhigh|extra|max)$"; "i").e)] | first)
         // ""
       ) | ascii_upcase
     ),
