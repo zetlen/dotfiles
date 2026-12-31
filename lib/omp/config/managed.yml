@@ -5,15 +5,21 @@ composer:
 theme:
   dark: titanium
   light: light
+setupVersion: 3
 defaultThinkingLevel: auto
 display:
   shimmer: classic
   cacheMissMarker: true
+  toolActivity: concise
+  subagentLivePreview: true
 tui:
   tight: false
   resizeScrollback: rebuild
   vimMode: false
   vimModeDisplay: icon
+  screen: fullscreen
+  reactions: false
+  motion: full
 terminal:
   showProgress: true
 task:
@@ -22,11 +28,15 @@ task:
   maxEffort: high
   isolation:
     enabled: true
+  eager: default
+  autoParallel: suggest
+  perCallModel: on
 statusLine:
   preset: nerd
   separator: powerline-thin
   transparent: true
-personality: pragmatic
+  showHookStatus: false
+personality: none
 spelling:
   typoDetection: false
   autocomplete: "off"
@@ -43,12 +53,14 @@ extendedContext: false
 advisor:
   reviewMode: agent-end
 memory:
-  backend: local
+  backend: sharpshooter
 astGrep:
   enabled: true
 github:
   enabled: true
 secrets:
+  enabled: true
+security:
   enabled: true
 dev:
   autoqaConsent: granted
@@ -58,6 +70,8 @@ contextPromotion:
   enabled: true
 autolearn:
   enabled: true
+providers:
+  geminiStreamToolArguments: true
 # Load ~/.claude (skills, commands) without the heavy MCP servers Claude Code
 # carries there. Do not add claude-plugins to disabledProviders: omp's own
 # marketplace plugins load through that provider too.
@@ -74,7 +88,6 @@ disabledProviders:
 disabledExtensions:
   - mcp:chrome-devtools
   - mcp:context7:context7
-  - mcp:allsvgicons:allsvgicons
   - mcp:figma:figma
 cycleOrder:
   - default
@@ -152,10 +165,25 @@ error:
   notify: "on"
 tools:
   approvalMode: yolo
+  agentCursorStyle: umbra
 autoResume: false
-compaction:
-  experimentalContextManagement: true
 edit:
   mode: hashline
 prewalk:
   auto: on
+update:
+  auto: on
+computer:
+  enabled: true
+compaction:
+  experimentalContextManagement: true
+  idleMethodOrder:
+    - spotlight
+    - remote
+    - shake
+    - snapcompact
+    - handoff
+input:
+  confirmInterrupt: true
+marketplace:
+  autoUpdate: auto
