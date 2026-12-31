@@ -1,7 +1,8 @@
 symbolPreset: nerd
 composer:
-  shape: rule
+  shape: field
   predictions: false
+  recallClearedDrafts: true
 theme:
   dark: titanium
   light: light
@@ -20,6 +21,7 @@ tui:
   screen: fullscreen
   reactions: false
   motion: full
+  scrollbar: false
 terminal:
   showProgress: true
 task:
@@ -31,9 +33,14 @@ task:
   eager: default
   autoParallel: suggest
   perCallModel: on
+pi:
+  showProfile: true
 statusLine:
-  preset: nerd
+  preset: custom
+  leftSegments: [ path, git, pr ]
+  rightSegments: [ session_name, model, pi ]
   separator: powerline-thin
+  sessionAccent: false
   transparent: true
   showHookStatus: false
 personality: none
@@ -59,9 +66,7 @@ astGrep:
 github:
   enabled: true
 secrets:
-  enabled: true
-security:
-  enabled: true
+  enabled: on
 dev:
   autoqaConsent: granted
 isolation:
